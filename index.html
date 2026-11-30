@@ -81,7 +81,6 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 button { font: inherit; letter-spacing: inherit; color: inherit; -webkit-tap-highlight-color: transparent }
 button, .seg a, .card, .row-btn { transition: transform .12s ease-out, background-color .15s, opacity .15s }
 .round:active, .btn:active:not(:disabled), .mini:active:not(:disabled), .smart button:active, .card:active { transform: scale(.97) }
-.set-row:active:not(:disabled):not(div):not(label) { background: var(--fill) }
 .btn { border: 0; border-radius: 10px; padding: 8px 14px; font-weight: 600; font-size: 15px; background: var(--fill-2); cursor: pointer }
 .btn.blue { background: var(--accent); color: var(--on-accent) }
 .btn.plain { background: transparent; color: var(--accent-text); padding-inline: 6px }
@@ -1124,13 +1123,8 @@ body { overflow-x: clip }
   $("legend").replaceChildren(...SLOT_KINDS.map(([k, n]) => h("span", {}, h("i", { style: `--k:var(--k-${k})` }), n)));
   const todayIdx = () => (new Date().getDay() + 6) % 7;
   // Which week (0 = this one) and, on a phone, which day of it is showing.
-  // Each module keeps one colour everywhere (lectures and labs alike); tests are red.
-  const MOD_COLORS = ["--s2", "--s5", "--s8", "--s6", "--s4", "--s1", "--s7", "--s3"];
-  function uniColor(u) {
-    if (u.kind === "test") return "var(--red)";
-    const mods = [...new Set(S.uni.filter((x) => x.kind !== "test").map((x) => x.title))].sort();
-    return `var(${MOD_COLORS[Math.max(0, mods.indexOf(u.title)) % MOD_COLORS.length]})`;
-  }
+  // Classes are all the same blue (lectures and labs alike); tests are red.
+  const uniColor = (u) => (u.kind === "test" ? "var(--red)" : "var(--k-lecture)");
   let weekOff = 0, selDay = null;
   const phoneCal = matchMedia("(max-width: 640px)");
   phoneCal.addEventListener("change", () => renderWeek());
