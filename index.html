@@ -900,7 +900,18 @@ body { overflow-x: clip }
     col.addEventListener("dragleave", (e) => { if (!col.contains(e.relatedTarget)) col.classList.remove("drop"); });
     col.addEventListener("drop", (e) => { e.preventDefault(); col.classList.remove("drop"); onDropId(e.dataTransfer.getData("text/plain")); });
   }
-  function keepScroll(el, fn) { const x = el.scrollLeft; fn(); el.scrollLeft = x; }
+  // Re-render a sideways board without losing your place: remember which column
+  // was at the left edge (not the pixel offset, which shifts when a column
+  // appears or disappears) and put that column back there.
+  function keepScroll(el, fn) {
+    const left = el.getBoundingClientRect().left;
+    const anchor = [...el.children].find((c) => c.getBoundingClientRect().right > left + 1);
+    const key = anchor && anchor.dataset.key, off = anchor ? anchor.getBoundingClientRect().left - left : 0;
+    const x = el.scrollLeft;
+    fn();
+    const again = key && [...el.children].find((c) => c.dataset.key === key);
+    el.scrollLeft = again ? el.scrollLeft + again.getBoundingClientRect().left - el.getBoundingClientRect().left - off : x;
+  }
 
   const FILTERS = {
     all: { n: "All", test: () => true },
@@ -947,7 +958,7 @@ body { overflow-x: clip }
     const cols = (filter === "closed" ? [] : STAGES.map((s, i) => {
       const inCol = apps.filter((a) => (STAGE_I[a.stage] ?? 0) === i && !isClosed(a) && shown(a)).sort((a, b) => str(a.next || "9999").localeCompare(str(b.next || "9999")));
       if ((filter || i <= STAGE_I.started) && !inCol.length && apps.length) return null;
-      const col = h("div", { class: "col" },
+      const col = h("div", { class: "col", "data-key": s.k },
         h("div", { class: "col-h" }, h("span", { class: "sw", style: `background:${stageColor(i)}` }), s.n, colAlert(inCol.map(appAttn).filter(Boolean)), h("span", { class: "n", text: String(inCol.length) })),
         inCol.length ? inCol.map(appCard) : h("div", { class: "col-empty" + (i === 0 && !apps.length ? " wide" : ""), text: i === 0 && !apps.length ? (loading ? "Loading…" : "No applications yet. Tap + to add your first.") : "None" }));
       dropZone(col, (data) => { const a = data.startsWith("app:") && apps.find((x) => x.id === data.slice(4)); if (a && a.stage !== s.k) moveApp(a, i - (STAGE_I[a.stage] ?? 0)); });
@@ -1460,11 +1471,13 @@ body { overflow-x: clip }
   function route() {
     let v = location.hash.slice(1);
     if (!VIEWS.includes(v)) v = "today";
-    if (v !== view) scrollTo(0, 0);
+    const entering = v !== view;
+    if (entering) scrollTo(0, 0);
     if (dlg.open) closeSheet();
     view = v;
     if (!paging) settleViews();
     for (const name of VIEWS) $("v-" + name).hidden = name !== v;
+    if (entering && v === "applications") $("app-board").scrollLeft = 0; // coming back starts at the first column (once visible)
     document.querySelectorAll(".tabs a").forEach((a) => { if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     $("view-title").textContent = TITLES[v];
     document.title = v === "today" ? "Organiser" : TITLES[v] + " – Organiser";
