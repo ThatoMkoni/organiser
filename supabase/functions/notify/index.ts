@@ -19,9 +19,12 @@ const SOON = 3; // days ahead that count as urgent, same as the app
 // Dates in UK time, as YYYY-MM-DD.
 const ukDate = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Europe/London" });
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
-const when = (n: number) => (n < 0 ? `overdue ${-n}d` : n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`);
+// Plain-word dates: "Today", "Tomorrow", "Wed 2 Dec", "Overdue since Mon 30 Nov".
+const dayName = (iso: string) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const when = (n: number, iso: string) => (n < 0 ? `Overdue since ${dayName(iso)}` : n === 0 ? "Today" : n === 1 ? "Tomorrow" : dayName(iso));
 
-type Item = { n: number; text: string };
+// One thing that needs doing: n = days from today (negative = overdue).
+type Item = { n: number; date: string; head: string };
 
 // deno-lint-ignore no-explicit-any
 async function itemsFor(admin: SupabaseClient<any>, userId: string, tests: Item[]): Promise<Item[]> {
@@ -31,13 +34,13 @@ async function itemsFor(admin: SupabaseClient<any>, userId: string, tests: Item[
   for (const { data: a } of apps || []) {
     if ((a.outcome || "active") !== "active" || !/^\d{4}-\d\d-\d\d$/.test(a.next || "")) continue;
     const n = daysBetween(today, a.next);
-    if (n <= SOON) items.push({ n, text: `${a.company}: ${a.nextNote || "next step"} (${when(n)})` });
+    if (n <= SOON) items.push({ n, date: a.next, head: `${a.company} · ${a.nextNote || "next step"}` });
   }
   const { data: tasks } = await admin.from("tasks").select("data").eq("user_id", userId);
   for (const { data: t } of tasks || []) {
     if (t.col === "done" || !/^\d{4}-\d\d-\d\d$/.test(t.due || "")) continue;
     const n = daysBetween(today, t.due);
-    if (n <= SOON) items.push({ n, text: `${t.title} (${when(n)})` });
+    if (n <= SOON) items.push({ n, date: t.due, head: t.title });
   }
   return items.sort((a, b) => a.n - b.n);
 }
@@ -71,10 +74,11 @@ Deno.serve(async (req) => {
   const tests: Item[] = [];
   for (const e of (await fetchTimetable()) || []) {
     if (e.kind !== "test") continue;
-    const n = daysBetween(today, ukDate(new Date(e.start)));
+    const date = ukDate(new Date(e.start));
+    const n = daysBetween(today, date);
     if (n >= 0 && n <= SOON) {
       const time = new Date(e.start).toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" });
-      tests.push({ n, text: `Test: ${e.title}, ${time}${e.where ? " in " + e.where : ""} (${when(n)})` });
+      tests.push({ n, date, head: `${e.title} test · ${time}${e.where ? ", " + e.where : ""}` });
     }
   }
 
@@ -83,10 +87,16 @@ Deno.serve(async (req) => {
   for (const userId of userIds) {
     const items = await itemsFor(admin, userId, tests);
     if (!items.length && !test) continue; // nothing urgent: stay quiet
-    const overdue = items.filter((i) => i.n < 0).length;
+    // Title: the most urgent thing. Body: the rest, soonest first.
+    const [top, ...rest] = items;
+    const shown = rest.slice(0, 4);
     const payload = JSON.stringify({
-      title: items.length ? (overdue ? `${overdue} overdue, ${items.length - overdue} due soon` : `${items.length} due in the next ${SOON} days`) : "Notifications are on",
-      body: items.length ? items.slice(0, 5).map((i) => "• " + i.text).join("\n") + (items.length > 5 ? `\n+${items.length - 5} more` : "") : `Nothing is due in the next ${SOON} days. You'll get a reminder each morning when something is.`,
+      title: top ? `${when(top.n, top.date)}: ${top.head}` : "Notifications are on",
+      body: top
+        ? (rest.length
+          ? shown.map((i) => `${when(i.n, i.date)} – ${i.head}`).join("\n") + (rest.length > shown.length ? `\n+${rest.length - shown.length} more in Organiser` : "")
+          : `Nothing else due in the next ${SOON} days.`)
+        : `Nothing is due in the next ${SOON} days. You'll get a reminder each morning when something is.`,
       url: "./",
     });
     const { data: subs } = await admin.from("push_subs").select("endpoint, sub").eq("user_id", userId);
