@@ -12,6 +12,10 @@ create table if not exists public.push_subs (
 );
 grant select, insert, update, delete on public.push_subs to authenticated;
 revoke all on public.push_subs from anon;
+-- The daily notify function runs as service_role (server-side only): it reads
+-- everyone's deadlines and subscriptions, and removes dead subscriptions.
+grant select on public.apps, public.tasks, public.push_subs to service_role;
+grant delete on public.push_subs to service_role;
 alter table public.push_subs enable row level security;
 drop policy if exists "own rows" on public.push_subs;
 create policy "own rows" on public.push_subs for all to authenticated
