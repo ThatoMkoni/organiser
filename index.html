@@ -54,7 +54,7 @@
 
 * { box-sizing: border-box }
 html { -webkit-text-size-adjust: 100% }
-body { background: var(--bg); color: var(--label); font: 15px/1.4 var(--font); letter-spacing: -.01em; font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased }
+body { margin: 0; background: var(--bg); color: var(--label); font: 15px/1.4 var(--font); letter-spacing: -.01em; font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased }
 ::selection { background: color-mix(in srgb, var(--s2) 30%, transparent) }
 :focus-visible { outline: 3px solid color-mix(in srgb, var(--s2) 55%, transparent); outline-offset: 2px; border-radius: 8px }
 .num { font-variant-numeric: tabular-nums }
@@ -93,7 +93,8 @@ button:active:not(:disabled), .card:active { transform: scale(.97) }
 /* Page */
 .page { padding-block: 22px 64px; display: flex; flex-direction: column; gap: 30px }
 .section { display: flex; flex-direction: column; gap: 10px; min-width: 0 }
-.section-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-inline: 4px }
+.section-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px }
+.section-h .btn.plain { margin-right: -6px } /* text buttons line up with the cards' right edge */
 .section-h h2 { margin: 0; font: 700 22px/1.2 var(--font-display); letter-spacing: -.02em }
 .section-h .aside { color: var(--label-2); font-size: 13px; font-weight: 500; letter-spacing: 0 }
 
@@ -130,11 +131,11 @@ button.tile[aria-pressed="true"] > span:last-child { color: var(--accent-text) }
 .overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 20px; align-items: start }
 
 /* Boards */
-.board { display: flex; gap: 14px; overflow-x: auto; padding: 2px 4px 14px; margin-inline: -4px; scroll-snap-type: x proximity; scroll-padding-inline: 4px; overscroll-behavior-x: contain }
+.board { display: flex; gap: 14px; overflow-x: auto; padding: 2px 4px 14px; margin-inline: -6px; scroll-snap-type: x proximity; scroll-padding-inline: 4px; overscroll-behavior-x: contain }
 .board::-webkit-scrollbar { height: 8px } .board::-webkit-scrollbar-thumb { background: var(--fill-2); border-radius: 8px }
 .col { flex: 0 0 248px; display: flex; flex-direction: column; gap: 10px; scroll-snap-align: start; min-width: 0; border-radius: var(--r-group); padding: 2px; transition: background-color .15s }
 .col.drop { background: color-mix(in srgb, var(--s2) 12%, transparent) }
-.col-h { display: flex; align-items: center; gap: 8px; padding: 2px 6px; font-weight: 700; font-size: 15px }
+.col-h { display: flex; align-items: center; gap: 8px; padding: 2px 0; font-weight: 700; font-size: 15px }
 .col-h .sw { width: 10px; height: 10px; border-radius: 50%; flex: none }
 .col-h .n { margin-left: auto; color: var(--label-2); font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums }
 .col-empty { border: 1.5px dashed var(--sep); border-radius: var(--r-card); padding: 14px; color: var(--label-3); font-size: 13px; text-align: center; letter-spacing: 0 }
@@ -244,7 +245,7 @@ body { padding-bottom: calc(64px + env(safe-area-inset-bottom)) !important }
 .smart .dot .ico { width: 17px; height: 17px; stroke-width: 2.2 }
 .smart b { justify-self: end; font: 700 28px/1 var(--font-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums }
 .smart span:last-child { grid-column: 1 / -1; color: var(--label-2); font-size: 15px; font-weight: 600; letter-spacing: -.01em }
-.agenda-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 4px; margin: 0 }
+.agenda-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 }
 .agenda-h h2 { margin: 0; font: 700 20px/1.2 var(--font-display); letter-spacing: -.02em; color: var(--hc, var(--label)) }
 .agenda-h span { color: var(--label-2); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums }
 .item { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: start; padding: 11px 16px 11px 14px; position: relative; min-height: 52px; cursor: pointer }
@@ -329,6 +330,7 @@ dialog.in::backdrop { background: rgba(0, 0, 0, .32) }
   .smart { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
   .board { scroll-snap-type: x mandatory; gap: 12px }
   .col { flex-basis: calc(100% - 28px) }
+  .col:only-child { flex-basis: 100% } /* one list (e.g. Closed): no need to peek at a next column */
   dialog { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 14px 14px 0 0; max-height: 92vh; transform: translateY(100%); padding-bottom: env(safe-area-inset-bottom, 0px) }
   dialog.in { transform: none }
   .grab { display: block; width: 36px; height: 5px; border-radius: 3px; background: var(--fill-2); margin: 6px auto 0 }
