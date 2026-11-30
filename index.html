@@ -782,8 +782,11 @@ body { overflow-x: clip }
     const i = (STAGE_I[app.stage] ?? 0) + dir;
     if (i < 0 || i >= STAGES.length) return;
     const stage = STAGES[i].k;
-    const history = (Array.isArray(app.history) ? app.history : []).concat({ stage, date: isoToday() });
+    // Moving forward means the current stage's step is done: log it and clear it.
+    const step = dir > 0 && (app.next || app.nextNote) ? str(app.nextNote).replace(/\s*\(by [^)]*\)$/, "") || STAGES[i - 1].n : "";
+    const history = (Array.isArray(app.history) ? app.history : []).concat(step ? [{ done: step, date: isoToday() }] : [], { stage, date: isoToday() });
     const { id, ...rest } = app;
+    if (step) { rest.next = ""; rest.nextNote = ""; }
     await save("apps", id, { ...rest, stage, waiting: dir > 0 ? "" : rest.waiting || "", outcome: stage === "offer" ? "offer" : out(rest) === "offer" ? "active" : out(rest), history, updated: isoToday() });
   }
 
@@ -1034,6 +1037,8 @@ body { overflow-x: clip }
       && (["done", "rejected", "expired", "offer"].includes(x.kind) || (x.kind === m.kind && INVITES.includes(m.kind) && (x.due || !m.due))))) return null; // a reminder with no date doesn't hide the invite that has one
     if (INVITES.includes(m.kind)) {
       if (m.due && daysUntil(m.due) < 0) return null;
+      // You've done this step, or moved past this stage, since the email came.
+      if (a && (si(a.stage) > si(m.kind) || (Array.isArray(a.history) && a.history.some((h) => h.done === m.label && str(h.date) >= day)))) return null;
       if (!a) return { company: m.company, stage: m.kind, outcome: "active", applied: str(m.date).slice(0, 10), next: m.due || "", nextNote: note, notes: "" };
       const up = si(m.kind) > si(a.stage), date = m.due && a.next !== m.due;
       if (!up && !date && out(a) === "active") return null;
