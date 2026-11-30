@@ -582,9 +582,16 @@ body { overflow-x: clip }
   const fmtDate = (iso) => (isIso(iso) ? parseIso(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) : "");
   function relDays(n) { return n === 0 ? "Today" : n === 1 ? "Tomorrow" : n === -1 ? "Yesterday" : n < 0 ? `${-n} days late` : `In ${n} days`; }
   function urgency(n) { return n == null ? "" : n <= 0 ? "late" : n <= 3 ? "soon" : ""; }
-  function duePill(iso) {
+  function duePill(iso, time) {
     const n = daysUntil(iso); if (n == null) return null;
-    return h("span", { class: "pill " + urgency(n), title: fmtDate(iso), text: n > 6 || n < -6 ? fmtDate(iso) : relDays(n) });
+    const day = n > 6 || n < -6 ? fmtDate(iso) : relDays(n);
+    return h("span", { class: "pill " + urgency(n), title: fmtDate(iso), text: time ? `${day}, ${time}` : day });
+  }
+  // An application's step, with the deadline time split out of the note:
+  // "Job Insight Assessment (by 20:17)" -> { name: "Job Insight Assessment", time: "20:17" }.
+  function stepOf(a) {
+    const m = str(a.nextNote).match(/^(.*?)\s*\(by ([^)]*)\)$/);
+    return { name: (m ? m[1] : str(a.nextNote)) || STAGES[STAGE_I[a.stage] ?? 0].n, time: m ? m[2] : "" };
   }
   // Needs attention = due within 3 days. Red for today/overdue, orange otherwise.
   function attn(iso) {
@@ -758,7 +765,7 @@ body { overflow-x: clip }
     let top = null;
     if (app && !isClosed(app)) {
       const si = STAGE_I[app.stage] ?? 0, next = STAGES[si + 1];
-      const step = str(app.nextNote).replace(/\s*\(by [^)]*\)$/, "") || (app.next ? "Next step" : "");
+      const step = app.next || app.nextNote ? stepOf(app).name : "";
       const act = (text, cls, run) => h("button", { type: "button", class: "set-row " + cls, text, onclick: async () => { closeSheet(); await run(); } });
       const undo = () => { const { id, ...rest } = app; save("apps", id, rest); };
       top = h("div", { class: "group" },
@@ -783,7 +790,7 @@ body { overflow-x: clip }
     if (i < 0 || i >= STAGES.length) return;
     const stage = STAGES[i].k;
     // Moving forward means the current stage's step is done: log it and clear it.
-    const step = dir > 0 && (app.next || app.nextNote) ? str(app.nextNote).replace(/\s*\(by [^)]*\)$/, "") || STAGES[i - 1].n : "";
+    const step = dir > 0 && (app.next || app.nextNote) ? stepOf(app).name : "";
     const history = (Array.isArray(app.history) ? app.history : []).concat(step ? [{ done: step, date: isoToday() }] : [], { stage, date: isoToday() });
     const { id, ...rest } = app;
     if (step) { rest.next = ""; rest.nextNote = ""; }
@@ -878,7 +885,7 @@ body { overflow-x: clip }
     const kind = KINDS.find(([k]) => k === app.kind);
     if (closed) chips.append(h("span", { class: "pill bad", text: ({ rejected: "Rejected at ", expired: "Expired at " }[out(app)] || "Withdrew at ") + STAGES[si].n }));
     else if (out(app) === "offer" || out(app) === "accepted") chips.append(h("span", { class: "pill good", text: out(app) === "accepted" ? "Accepted" : "Offer" }));
-    if (!closed && app.next) { const p = duePill(app.next); if (p) { if (app.nextNote) p.textContent = str(app.nextNote) + " · " + p.textContent; chips.append(p); } }
+    if (!closed && app.next) { const st = stepOf(app), p = duePill(app.next, st.time); if (p) { if (app.nextNote) p.textContent = st.name + " · " + p.textContent; chips.append(p); } }
     else if (!closed && out(app) === "active" && isIso(app.waiting)) chips.append(h("span", { class: "pill", text: `Waiting to hear back · since ${fmtDate(app.waiting)}` }));
     if (kind && kind[0] !== "graduate") chips.append(h("span", { class: "pill", text: kind[1] })); // graduate is the norm: only flag the others
     const prog = h("div", { class: "progress", "aria-hidden": "true" }, STAGES.slice(1).map((_, i) => h("i", { style: i < si ? `background:${closed ? "var(--label-3)" : stageColor(si)}` : "" })));
@@ -995,7 +1002,7 @@ body { overflow-x: clip }
   function autoTasks() {
     const out2 = [];
     for (const a of S.apps) if (out(a) === "active" && isIso(a.next))
-      out2.push({ auto: "app", app: a, col: "todo", cat: "applications", due: a.next, title: `${str(a.company)}: ${str(a.nextNote) || STAGES[STAGE_I[a.stage] ?? 0].n}`, tag: "" });
+      out2.push({ auto: "app", app: a, col: "todo", cat: "applications", due: a.next, time: stepOf(a).time, title: `${str(a.company)}: ${stepOf(a).name}`, tag: "" });
     const soon = isoOf(new Date(Date.now() + 21 * 86400000));
     for (const u of S.uni) { const d = isoOf(new Date(u.start)); if (u.kind === "test" && d >= isoToday() && d <= soon)
       out2.push({ auto: "uni", col: "todo", cat: "university", due: d, title: `Test: ${str(u.title)}`, tag: new Date(u.start).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) + (u.where ? " · " + str(u.where) : "") }); }
@@ -1003,7 +1010,7 @@ body { overflow-x: clip }
   }
   // Ticking something off is instant, with a few seconds to take it back.
   function completeTask(t) { moveTask(t, "done"); toast(`Completed “${str(t.title)}”`, () => moveTask(t, t.col || "todo")); }
-  function completeStep(a) { finishAppStep(a); toast(`Done: ${str(a.company)} ${str(a.nextNote) || "step"}`, () => { const { id, ...rest } = a; save("apps", id, rest); }); }
+  function completeStep(a) { finishAppStep(a); toast(`Done: ${str(a.company)} ${stepOf(a).name}`, () => { const { id, ...rest } = a; save("apps", id, rest); }); }
   let toastTimer = 0;
   function toast(text, undo) {
     document.querySelector(".toast")?.remove(); clearTimeout(toastTimer);
@@ -1014,7 +1021,7 @@ body { overflow-x: clip }
   }
   async function finishAppStep(a) {
     const { id, ...rest } = a;
-    const step = str(a.nextNote).replace(/\s*\(by [^)]*\)$/, "") || STAGES[STAGE_I[a.stage] ?? 0].n;
+    const step = stepOf(a).name;
     const history = (Array.isArray(a.history) ? a.history : []).concat({ done: step, date: isoToday() });
     await save("apps", id, { ...rest, next: "", nextNote: "", waiting: isoToday(), history, updated: isoToday() });
   }
@@ -1157,14 +1164,14 @@ body { overflow-x: clip }
             card.append(h("div", { class: "task-top" },
               t.auto === "app" ? h("button", { class: "check", role: "checkbox", "aria-checked": "false", "aria-label": "Mark this step done", onclick: () => completeStep(t.app) }) : h("span", { class: "check-ph", "aria-hidden": "true" }, icon("flag")),
               h("div", { style: "min-width:0;flex:1;display:flex;flex-direction:column;gap:6px" }, h("div", { class: "t", text: t.title }),
-                h("div", { class: "chips" }, duePill(t.due), h("span", { class: "pill cat", style: `--c:${cc}`, text: cn }), t.tag ? h("span", { class: "pill", text: t.tag }) : null))));
+                h("div", { class: "chips" }, duePill(t.due, t.time), h("span", { class: "pill cat", style: `--c:${cc}`, text: cn }), t.tag ? h("span", { class: "pill", text: t.tag }) : null))));
             flagCard(card, taskAttn(t));
             return card;
           }
           const card = cardShell(str(t.title), () => editTask(t), "task:" + t.id);
           card.dataset.cat = ck; card.style.setProperty("--c", cc);
           if (done) card.classList.add("done");
-          const chips = h("div", { class: "chips" }, !done ? duePill(t.due) : null, h("span", { class: "pill cat", style: `--c:${cc}`, text: cn }), t.tag && str(t.tag).toLowerCase() !== cn.toLowerCase() ? h("span", { class: "pill", text: str(t.tag) }) : null);
+          const chips = h("div", { class: "chips" }, !done ? duePill(t.due, t.time) : null, h("span", { class: "pill cat", style: `--c:${cc}`, text: cn }), t.tag && str(t.tag).toLowerCase() !== cn.toLowerCase() ? h("span", { class: "pill", text: str(t.tag) }) : null);
           card.append(
             h("div", { class: "task-top" },
               h("button", { class: "check" + (done ? " on" : ""), role: "checkbox", "aria-checked": String(done), "aria-label": done ? "Mark not done" : "Mark done", onclick: () => (done ? moveTask(t, "todo") : completeTask(t)) }, done ? icon("check") : null),
@@ -1291,7 +1298,7 @@ body { overflow-x: clip }
       items.push({ n: daysUntil(t.due), d: t.due, title: str(t.title), sub: [...new Set([cn, str(t.tag)])].filter(Boolean).join(" · "), c: cc, open: () => editTask(t), done: () => completeTask(t) });
     }
     for (const a of S.apps) if (out(a) === "active" && isIso(a.next))
-      items.push({ n: daysUntil(a.next), d: a.next, title: `${str(a.company)}: ${str(a.nextNote) || STAGES[STAGE_I[a.stage] ?? 0].n}`, sub: [...new Set(["Applications", str(a.role)])].filter(Boolean).join(" · "), c: CATS[0][2], open: () => editApp(a), done: () => completeStep(a) });
+      items.push({ n: daysUntil(a.next), d: a.next, time: stepOf(a).time, title: `${str(a.company)}: ${stepOf(a).name}`, sub: [...new Set(["Applications", str(a.role)])].filter(Boolean).join(" · "), c: CATS[0][2], open: () => editApp(a), done: () => completeStep(a) });
     for (const u of S.uni) if (u.kind === "test") {
       const d = isoOf(new Date(u.start)), n = daysUntil(d);
       if (n >= 0) items.push({ n, d, test: true, time: hm(u.start), title: `${str(u.title)} test`, sub: ["University", hm(u.start), str(u.where)].filter(Boolean).join(" · "), c: "var(--red)", open: () => showDay(d) });
@@ -1313,7 +1320,7 @@ body { overflow-x: clip }
     const lead = i.done
       ? h("button", { class: "check", role: "checkbox", "aria-checked": "false", "aria-label": "Mark done", style: `border-color:${i.c}`, onclick: (e) => { e.stopPropagation(); e.currentTarget.classList.add("on"); e.currentTarget.style.background = i.c; e.currentTarget.append(icon("check")); setTimeout(i.done, 220); } })
       : h("span", { class: "glyph", style: `--c:${i.c}` }, icon("flag"));
-    const when = i.n < 0 ? relDays(i.n) : i.n <= 1 ? (i.time || "") : fmtDate(i.d);
+    const when = i.n < 0 ? relDays(i.n) : i.n <= 1 ? (i.time || "") : fmtDate(i.d) + (i.time ? `, ${i.time}` : "");
     row.append(lead,
       h("div", { style: "min-width:0" }, h("div", { class: "t", text: i.title }), i.sub ? h("div", { class: "sub" }, h("span", { class: "dot-c", style: `--c:${i.c}` }), h("span", { class: "ell", text: i.sub })) : null),
       when ? h("span", { class: "when" + (i.n < 0 ? " late" : ""), text: when }) : h("span"));
