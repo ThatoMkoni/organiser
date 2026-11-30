@@ -62,17 +62,6 @@ function send_(query) {
   const secret = PropertiesService.getScriptProperties().getProperty("MAIL_SECRET") ||
     (typeof MAIL_SECRET_ === "string" ? MAIL_SECRET_ : "");
   if (!secret) throw new Error("Add MAIL_SECRET in Project Settings > Script properties first.");
-  const list = Gmail.Users.Messages.list("me", { q: query, maxResults: 150 });
-  const messages = (list.messages || []).map(({ id }) => {
-    const m = Gmail.Users.Messages.get("me", id, { format: "full" });
-    const header = (n) => ((m.payload.headers || []).find((x) => x.name.toLowerCase() === n) || {}).value || "";
-    const from = header("from"); // "Name <address>" or just the address
-    return {
-      id: m.id, thread: m.threadId, from: (from.match(/<([^>]+)>/) || [, from])[1].trim(),
-      name: from.replace(/<[^>]*>/, "").replace(/"/g, "").trim(), subject: header("subject"),
-      date: new Date(Number(m.internalDate)).toISOString(), body: bodyOf_(m.payload).slice(0, 6000),
-    };
-  });
   const post = (batch) => {
     const res = UrlFetchApp.fetch(ENDPOINT, {
       method: "post", contentType: "application/json", headers: { "x-mail-secret": secret },
@@ -80,6 +69,33 @@ function send_(query) {
     });
     console.log(res.getResponseCode() + " " + res.getContentText());
   };
-  if (!messages.length) post([]); // still tell the Organiser it checked, so Settings shows the time
-  for (let i = 0; i < messages.length; i += 50) post(messages.slice(i, i + 50));
+  const ids = (Gmail.Users.Messages.list("me", { q: query, maxResults: 150 }).messages || []).map((m) => m.id);
+  if (!ids.length) return post([]); // still tell the Organiser it checked, so Settings shows the time
+  // Gmail allows only so many reads a minute: go steadily, back off when told
+  // to, and send every 20 so a long run that stops part-way still saves its work.
+  let batch = [];
+  ids.forEach((id) => {
+    const m = getWithRetry_(id);
+    Utilities.sleep(250);
+    if (!m) return;
+    const header = (n) => ((m.payload.headers || []).find((x) => x.name.toLowerCase() === n) || {}).value || "";
+    const from = header("from"); // "Name <address>" or just the address
+    batch.push({
+      id: m.id, thread: m.threadId, from: (from.match(/<([^>]+)>/) || [, from])[1].trim(),
+      name: from.replace(/<[^>]*>/, "").replace(/"/g, "").trim(), subject: header("subject"),
+      date: new Date(Number(m.internalDate)).toISOString(), body: bodyOf_(m.payload).slice(0, 6000),
+    });
+    if (batch.length === 20) { post(batch); batch = []; }
+  });
+  if (batch.length) post(batch);
+}
+
+function getWithRetry_(id) {
+  for (let wait = 2000; ; wait *= 2) {
+    try { return Gmail.Users.Messages.get("me", id, { format: "full" }); }
+    catch (e) {
+      if (!/quota|rate|limit/i.test(String(e)) || wait > 32000) { console.log("Skipped " + id + ": " + e); return null; }
+      Utilities.sleep(wait);
+    }
+  }
 }
