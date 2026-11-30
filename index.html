@@ -286,12 +286,16 @@ body { padding-bottom: calc(64px + env(safe-area-inset-bottom)) !important }
 .switch:disabled { opacity: .5 }
 
 /* Quick add (type, Return) */
-.quick { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r-card); color: var(--accent-text) }
-.quick .ico { width: 18px; height: 18px; flex: none }
+.list { display: flex; flex-direction: column; gap: 10px }
+.col-h .col-add { width: 28px; height: 28px; margin: -4px -4px -4px 2px; border: 0; border-radius: 50%; padding: 0; display: grid; place-items: center; background: none; color: var(--accent-text); cursor: pointer; position: relative }
+.col-h .col-add .ico { width: 20px; height: 20px; stroke-width: 2.2 }
+.col-h .col-add::after { content: ""; position: absolute; inset: -8px }
+.col-h .col-add:hover { background: var(--fill) }
+.col-h #clear-done { padding: 0 0 0 10px; font-size: 15px }
+.quick { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow) }
+.quick .check { cursor: default; pointer-events: none }
 .quick input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 15px; color: var(--label); padding: 4px 0; outline: none }
-.quick input::placeholder { color: var(--accent-text); font-weight: 600; opacity: 1 }
-.quick input:focus::placeholder { color: var(--label-3); font-weight: 400 }
-.quick:focus-within { background: var(--surface); box-shadow: var(--shadow) }
+.quick input::placeholder { color: var(--label-3) }
 .q-hint { flex: none; color: var(--accent-text); font-size: 13px; font-weight: 600; white-space: nowrap }
 .card.pending { opacity: .6 }
 .check-ph { width: 24px; height: 24px; display: grid; place-items: center; flex: none; color: var(--red) } .check-ph .ico { width: 18px; height: 18px }
@@ -362,21 +366,22 @@ dialog.in::backdrop { background: rgba(0, 0, 0, .32) }
   #task-board .col.folded > :not(.col-h) { display: none }
   #task-board .add-row { padding-inline: 0 }
   /* each section is one inset grouped list, rows like Reminders */
+  #task-board { gap: 22px }
   #task-board .col { gap: 0 }
-  #task-board .col-h { margin-bottom: 8px }
-  #task-board .card { border-radius: 0; box-shadow: none; padding: 12px 14px; gap: 0; position: relative }
+  #task-board .col-h { min-height: 32px }
+  #task-board .list { gap: 0; margin-top: 6px; background: var(--surface); border-radius: var(--r-group); overflow: hidden }
+  #task-board .list > * { position: relative }
+  #task-board .list > :not([hidden]) ~ *::before { content: ""; position: absolute; top: 0; right: 0; left: 50px; height: .5px; background: var(--sep) }
+  #task-board .card, #task-board .quick { border-radius: 0; box-shadow: none; padding: 12px 14px; gap: 12px }
+  #task-board .card { gap: 0 }
   #task-board .card:hover { box-shadow: none }
-  #task-board .col-h + .card { border-radius: var(--r-group) var(--r-group) 0 0 }
-  #task-board .card + .card::before, #task-board .card + .quick::before { content: ""; position: absolute; top: 0; right: 0; left: 48px; height: .5px; background: var(--sep) }
   #task-board .task-top { gap: 12px; align-items: flex-start }
   #task-board .card .t { font-size: 16px; font-weight: 500 }
   #task-board .card .chips { gap: 4px 10px; margin-top: 3px; flex-wrap: wrap }
   #task-board .card .chips .pill { background: none; padding: 0; font-size: 13px; font-weight: 500; color: var(--label-2) }
   #task-board .card .chips .pill.late { color: var(--red) } #task-board .card .chips .pill.soon { color: var(--orange) }
   #task-board .card .foot { display: none }
-  #task-board .quick { position: relative; background: var(--surface); border-radius: 0 0 var(--r-group) var(--r-group); padding: 10px 14px; min-height: 48px; box-shadow: none; gap: 12px }
-  #task-board .col-h + .quick { border-radius: var(--r-group) }
-  #task-board .quick .ico { width: 24px; height: 24px; padding: 3px }
+  #task-board .quick input { font-size: 16px }
   dialog { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 14px 14px 0 0; max-height: 92vh; transform: translateY(100%); padding-bottom: env(safe-area-inset-bottom, 0px) }
   dialog.in { transform: none }
   .grab { display: block; width: 36px; height: 5px; border-radius: 3px; background: var(--fill-2); margin: 6px auto 0 }
@@ -442,7 +447,6 @@ body { overflow-x: clip }
   </section>
 
   <section id="v-tasks" class="view section" hidden>
-    <div class="section-h"><h2>Board</h2><button class="btn plain" id="clear-done">Clear Done</button></div>
     <div class="legend" id="task-legend" style="margin:-4px 0 12px"></div>
     <div class="board" id="task-board"></div>
   </section>
@@ -954,20 +958,24 @@ body { overflow-x: clip }
     return { title, due, cat };
   }
   let tasksDirty = false;
+  const clearBtn = h("button", { type: "button", class: "btn plain", id: "clear-done", text: "Clear" }); // shown in the Done header
   function quickAdd(k, n) {
     const hint = h("span", { class: "q-hint" });
     const input = h("input", { type: "text", placeholder: "New Task", "aria-label": `New task in ${n}`, enterkeyhint: "done", autocomplete: "off", autocapitalize: "sentences" });
-    const f = h("form", { class: "quick" }, icon("plus"), input, hint);
+    const f = h("form", { class: "quick", hidden: true }, h("span", { class: "check" }), input, hint);
+    f.open = () => { f.hidden = false; f.list.hidden = false; input.focus(); };
+    const close = () => { if (input.value.trim()) return; f.hidden = true; f.list.hidden = !f.list.querySelector(".card"); };
+    input.addEventListener("keydown", (e) => { if (e.key === "Escape") { input.value = ""; input.blur(); } });
     input.addEventListener("input", () => {
       const q = parseQuick(input.value), c = q.cat && CATS.find(([x]) => x === q.cat);
       hint.textContent = [q.due ? relDays(daysUntil(q.due)) : "", c ? c[1] : ""].filter(Boolean).join(" · ");
     });
-    input.addEventListener("blur", () => { if (tasksDirty) setTimeout(() => { if (!document.activeElement?.closest?.(".quick")) renderTasks(); }, 0); });
+    input.addEventListener("blur", () => { close(); if (tasksDirty) setTimeout(() => { if (!document.activeElement?.closest?.(".quick")) renderTasks(); }, 0); });
     f.addEventListener("submit", (e) => {
       e.preventDefault();
       const q = parseQuick(input.value); if (!q.title) return;
       input.value = ""; hint.textContent = "";
-      f.before(h("div", { class: "card pending" }, h("div", { class: "task-top" }, h("span", { class: "check" }), h("div", { class: "t", text: q.title }))));
+      f.after(h("div", { class: "card pending" }, h("div", { class: "task-top" }, h("span", { class: "check" }), h("div", { class: "t", text: q.title }))));
       save("tasks", null, { title: q.title, col: k, due: q.due, cat: q.cat || "other", tag: "", notes: "", created: isoToday() });
     });
     return f;
@@ -982,11 +990,12 @@ body { overflow-x: clip }
     const cols = TASK_COLS.map(([k, n], ci) => {
       const inCol = S.tasks.concat(k === "todo" ? auto : []).filter((t) => (t.col || "todo") === k).sort((a, b) => str(a.due || "9999").localeCompare(str(b.due || "9999")));
       const folded = k === "done" && store.get("org.showDone") !== "1";
-      const col = h("div", { class: "col" + (folded ? " folded" : ""), "data-col": k, style: "flex-basis:280px" },
-        h("div", { class: "col-h" }, h("span", { class: "sw", style: `background:${TASK_SW[k]}` }), n, colAlert(inCol.map(taskAttn).filter(Boolean)), h("span", { class: "n", text: String(inCol.length) }),
-          k === "done" && inCol.length ? h("button", { type: "button", class: "btn plain fold", "aria-expanded": String(!folded), text: folded ? "Show" : "Hide",
-            onclick: () => { store.set("org.showDone", folded ? "1" : "0"); renderTasks(); } }) : null),
-        inCol.map((t) => {
+      const quick = k === "done" ? null : quickAdd(k, n);
+      const head = h("div", { class: "col-h" }, h("span", { class: "sw", style: `background:${TASK_SW[k]}` }), n, colAlert(inCol.map(taskAttn).filter(Boolean)), h("span", { class: "n", text: String(inCol.length) }),
+        k === "done" && inCol.length ? h("button", { type: "button", class: "btn plain fold", "aria-expanded": String(!folded), text: folded ? "Show" : "Hide",
+          onclick: () => { store.set("org.showDone", folded ? "1" : "0"); renderTasks(); } }) : null,
+        k === "done" ? (inCol.length ? clearBtn : null) : h("button", { type: "button", class: "col-add", "aria-label": `Add a task to ${n}`, onclick: () => quick.open() }, icon("plus")));
+      const list = h("div", { class: "list", hidden: !inCol.length || null }, quick, inCol.map((t) => {
           const done = k === "done";
           const [ck, cn, cc] = catOf(t);
           if (t.auto) { // linked card: no drag, no list moves
@@ -1004,7 +1013,7 @@ body { overflow-x: clip }
           const card = cardShell(str(t.title), () => editTask(t), "task:" + t.id);
           card.dataset.cat = ck; card.style.setProperty("--c", cc);
           if (done) card.classList.add("done");
-          const chips = h("div", { class: "chips" }, !done ? duePill(t.due) : null, h("span", { class: "pill cat", style: `--c:${cc}`, text: cn }), t.tag ? h("span", { class: "pill", text: str(t.tag) }) : null);
+          const chips = h("div", { class: "chips" }, !done ? duePill(t.due) : null, h("span", { class: "pill cat", style: `--c:${cc}`, text: cn }), t.tag && str(t.tag).toLowerCase() !== cn.toLowerCase() ? h("span", { class: "pill", text: str(t.tag) }) : null);
           card.append(
             h("div", { class: "task-top" },
               h("button", { class: "check" + (done ? " on" : ""), role: "checkbox", "aria-checked": String(done), "aria-label": done ? "Mark not done" : "Mark done", onclick: () => (done ? moveTask(t, "todo") : completeTask(t)) }, done ? icon("check") : null),
@@ -1014,24 +1023,24 @@ body { overflow-x: clip }
               h("button", { class: "mini", "aria-label": "Move to " + (TASK_COLS[ci + 1] || [0, ""])[1], disabled: ci === TASK_COLS.length - 1, onclick: () => moveTask(t, TASK_COLS[ci + 1][0]) }, icon("right")))));
           flagCard(card, taskAttn(t));
           return card;
-        }),
-        quickAdd(k, n));
+        }));
+      if (quick) quick.list = list;
+      const col = h("div", { class: "col" + (folded ? " folded" : ""), "data-col": k, style: "flex-basis:280px" }, head, list);
       dropZone(col, (data) => { const t = data.startsWith("task:") && S.tasks.find((x) => x.id === data.slice(5)); if (t && t.col !== k) moveTask(t, k); });
       return col;
     });
     keepScroll(board, () => board.replaceChildren(...cols));
   }
   $("clear-filter").addEventListener("click", () => setAppFilter(""));
-  const clearBtn = $("clear-done");
   let clearTimer = 0;
   clearBtn.addEventListener("click", async () => {
     const done = S.tasks.filter((t) => t.col === "done");
     if (!done.length) return;
-    if (!clearBtn.dataset.armed) { clearBtn.dataset.armed = "1"; clearBtn.classList.add("destroy"); clearBtn.textContent = `Delete ${done.length} Done?`; clearTimer = setTimeout(resetClear, 4000); return; }
+    if (!clearBtn.dataset.armed) { clearBtn.dataset.armed = "1"; clearBtn.classList.add("destroy"); clearBtn.textContent = `Delete ${done.length}?`; clearTimer = setTimeout(resetClear, 4000); return; }
     resetClear();
     for (const t of done) await remove("tasks", t.id);
   });
-  function resetClear() { clearTimeout(clearTimer); delete clearBtn.dataset.armed; clearBtn.classList.remove("destroy"); clearBtn.textContent = "Clear Done"; }
+  function resetClear() { clearTimeout(clearTimer); delete clearBtn.dataset.armed; clearBtn.classList.remove("destroy"); clearBtn.textContent = "Clear"; }
 
   // ---------- week ----------
   const timeOpts = [];
