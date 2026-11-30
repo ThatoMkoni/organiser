@@ -56,6 +56,7 @@
 html { -webkit-text-size-adjust: 100% }
 body { margin: 0; background: var(--bg); color: var(--label); font: 15px/1.4 var(--font); letter-spacing: -.01em; font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased }
 ::selection { background: color-mix(in srgb, var(--s2) 30%, transparent) }
+dialog:focus { outline: none }
 :focus-visible { outline: 3px solid color-mix(in srgb, var(--s2) 55%, transparent); outline-offset: 2px; border-radius: 8px }
 .num { font-variant-numeric: tabular-nums }
 .ico { width: 1em; height: 1em; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
@@ -79,7 +80,8 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 /* Buttons */
 button { font: inherit; letter-spacing: inherit; color: inherit; -webkit-tap-highlight-color: transparent }
 button, .seg a, .card, .row-btn { transition: transform .12s ease-out, background-color .15s, opacity .15s }
-button:active:not(:disabled), .card:active { transform: scale(.97) }
+.round:active, .btn:active:not(:disabled), .mini:active:not(:disabled), .smart button:active, .card:active { transform: scale(.97) }
+.set-row:active:not(:disabled):not(div):not(label) { background: var(--fill) }
 .btn { border: 0; border-radius: 10px; padding: 8px 14px; font-weight: 600; font-size: 15px; background: var(--fill-2); cursor: pointer }
 .btn.blue { background: var(--accent); color: var(--on-accent) }
 .btn.plain { background: transparent; color: var(--accent-text); padding-inline: 6px }
@@ -291,7 +293,8 @@ body { padding-bottom: calc(64px + env(safe-area-inset-bottom)) !important }
 .mini-tl[role="button"] { cursor: pointer }
 .mini-tl .hr { position: absolute; left: 56px; right: 0; border-top: .5px solid var(--sep) }
 .mini-tl .hr span { position: absolute; left: -44px; top: -8px; font-size: 11px; color: var(--label-3); font-variant-numeric: tabular-nums }
-.mini-tl .blk { position: absolute; left: 60px; right: 0; border-radius: 6px; padding: 4px 8px; background: var(--c); color: #fff; font-size: 12px; line-height: 1.25; overflow: hidden }
+.mini-tl .blk { position: absolute; left: 60px; right: 0; border-radius: 6px; padding: 4px 8px; font-size: 12px; line-height: 1.25; overflow: hidden;
+  background: color-mix(in srgb, var(--c) 18%, var(--surface)); color: color-mix(in srgb, var(--c) 70%, var(--label)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 35%, transparent); border-left: 3px solid var(--c) }
 .mini-tl .blk b { display: block; font-weight: 600 }
 .ev-notes { margin: 0; padding: 12px 16px; font-size: 15px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere }
 .ev-cal { display: inline-flex; align-items: center; gap: 8px; color: var(--label-2) }
@@ -434,7 +437,7 @@ dialog.in::backdrop { background: rgba(0, 0, 0, .32) }
   *, *::before { transition-duration: .01ms !important }
   .card.ghost { animation: none; rotate: 0deg; scale: 1 }
   dialog { transform: none !important; transition: opacity .2s !important }
-  button:active:not(:disabled), .card:active { transform: none }
+  .round:active, .btn:active, .mini:active, .smart button:active, .card:active { transform: none }
 }
 @media (prefers-reduced-transparency: reduce) { .bar, .sheet-h, body::before { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none } }
 </style>
@@ -504,7 +507,7 @@ body { overflow-x: clip }
   </section>
 </div>
 
-<dialog id="dlg" aria-labelledby="dlg-title"><form id="dlg-form" method="dialog"></form></dialog>
+<dialog id="dlg" aria-labelledby="dlg-title" tabindex="-1"><form id="dlg-form" method="dialog"></form></dialog>
 
 <script>
 (() => {
@@ -668,6 +671,13 @@ body { overflow-x: clip }
   dlg.addEventListener("cancel", (e) => { e.preventDefault(); closeSheet(); });
   dlg.addEventListener("click", (e) => { if (e.target === dlg) closeSheet(); });
 
+  // Present the sheet. showModal() would focus its first button (the close
+  // button), and iPhone draws a focus ring on it; focus the sheet itself.
+  function presentSheet() {
+    if (!dlg.open) dlg.showModal();
+    if (document.activeElement?.closest?.("button")) dlg.focus({ preventScroll: true });
+    requestAnimationFrame(() => requestAnimationFrame(() => dlg.classList.add("in")));
+  }
   function openSheet({ title, groups, values, extra, onSave, onDelete }) {
     form.replaceChildren();
     const inputs = {};
@@ -724,8 +734,7 @@ body { overflow-x: clip }
       saveBtn.disabled = false;
       if (ok) closeSheet();
     };
-    if (!dlg.open) dlg.showModal();
-    requestAnimationFrame(() => requestAnimationFrame(() => dlg.classList.add("in")));
+    presentSheet();
     const firstEmpty = Object.keys(inputs).find((k) => !inputs[k].value && inputs[k].tagName !== "SELECT");
     if (firstEmpty && matchMedia("(hover: hover)").matches) inputs[firstEmpty].focus();
   }
@@ -1295,8 +1304,7 @@ body { overflow-x: clip }
         h("div", { class: "group" },
           h("button", { type: "button", class: "set-row blue", onclick: addTask }, u.kind === "test" ? "Add Revision Task" : "Add Task"),
           view !== "week" ? h("button", { type: "button", class: "set-row blue", onclick: () => { closeSheet(); showDay(iso); } }, "Show in Week") : null)));
-    if (!dlg.open) dlg.showModal();
-    requestAnimationFrame(() => requestAnimationFrame(() => dlg.classList.add("in")));
+    presentSheet();
     form.querySelector(".sheet-body").scrollTop = 0;
   }
 
@@ -1336,8 +1344,7 @@ body { overflow-x: clip }
       h("div", { class: "sheet-body" },
         h("div", {}, h("div", { class: "group" }, h("label", { class: "set-row", for: "push-sw" }, "Daily Reminders", sw), test), note),
         h("div", {}, h("div", { class: "group" }, out), h("p", { class: "set-note", text: "Light and dark appearance follow your device." + (matchMedia("(pointer: fine)").matches ? " Shortcuts: 1–4 switch sections, N adds an item, comma opens Settings." : " Swipe left or right to move between sections.") }))));
-    dlg.showModal();
-    requestAnimationFrame(() => requestAnimationFrame(() => dlg.classList.add("in")));
+    presentSheet();
     show();
   }
 
