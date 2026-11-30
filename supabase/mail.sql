@@ -12,8 +12,8 @@ begin
   end if;
 end $$;
 
--- You can read and update (apply/dismiss) your own rows; only the server adds them.
-grant select, update, delete on public.mail to authenticated;
+-- You can read and mark (add/dismiss) your own rows; the app saves with an upsert, which needs insert. Row-level security still limits you to your own rows.
+grant select, insert, update, delete on public.mail to authenticated;
 revoke all on public.mail from anon;
 grant select, insert, update, delete on public.mail to service_role;
 alter table public.mail enable row level security;
