@@ -1,0 +1,869 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Organiser">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Organiser</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap">
+<style>
+/* Layout: native-app shell. Frosted sticky toolbar (large title + segmented control), content as inset grouped lists on the grouped background; boards snap one column per screen on phones */
+:root {
+  --bg: #f2f2f7; --surface: #ffffff; --fill: #f2f2f7; --fill-2: #e5e5ea; --sep: #d1d1d6;
+  --label: #000000; --label-2: #5f5f64; --label-3: #6e6e73;
+  --bar: rgba(242, 242, 247, .78); --bar-edge: rgba(0, 0, 0, .12);
+  --accent: #0071e3; --accent-text: #0066cc; --on-accent: #ffffff;
+  --red: #d70015; --red-tint: rgba(255, 59, 48, .12);
+  --orange: #a95300; --orange-tint: rgba(255, 149, 0, .16);
+  --green: #1f7a37; --green-tint: rgba(52, 199, 89, .16);
+  --s0: #8e8e93; --s1: #5856d6; --s2: #007aff; --s3: #32ade6; --s4: #30b0c7; --s5: #af52de; --s6: #ff9500; --s7: #ff2d55; --s8: #34c759;
+  --k-lecture: #007aff; --k-lab: #af52de; --k-study: #34c759; --k-work: #ff9500; --k-other: #8e8e93;
+  --today: #ff3b30;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 4px 14px rgba(0, 0, 0, .04);
+  --sheet-shadow: 0 10px 40px rgba(0, 0, 0, .18);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, "Segoe UI", Roboto, sans-serif;
+  --r-group: 14px; --r-card: 12px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #000000; --surface: #1c1c1e; --fill: #2c2c2e; --fill-2: #3a3a3c; --sep: #38383a;
+  --label: #ffffff; --label-2: #aeaeb2; --label-3: #8e8e93;
+  --bar: rgba(22, 22, 24, .78); --bar-edge: rgba(255, 255, 255, .1);
+  --accent: #0071e3; --accent-text: #4ea1ff; --on-accent: #ffffff;
+  --red: #ff6961; --red-tint: rgba(255, 69, 58, .2);
+  --orange: #ffb340; --orange-tint: rgba(255, 159, 10, .2);
+  --green: #4cd964; --green-tint: rgba(48, 209, 88, .2);
+  --s0: #98989d; --s1: #7d7aff; --s2: #0a84ff; --s3: #64d2ff; --s4: #40c8e0; --s5: #bf5af2; --s6: #ff9f0a; --s7: #ff375f; --s8: #30d158;
+  --k-lecture: #0a84ff; --k-lab: #bf5af2; --k-study: #30d158; --k-work: #ff9f0a; --k-other: #98989d;
+  --today: #ff453a;
+  --shadow: 0 0 0 1px rgba(255, 255, 255, .04);
+  --sheet-shadow: 0 10px 40px rgba(0, 0, 0, .6);
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #000000; --surface: #1c1c1e; --fill: #2c2c2e; --fill-2: #3a3a3c; --sep: #38383a;
+  --label: #ffffff; --label-2: #aeaeb2; --label-3: #8e8e93;
+  --bar: rgba(22, 22, 24, .78); --bar-edge: rgba(255, 255, 255, .1);
+  --accent: #0071e3; --accent-text: #4ea1ff; --on-accent: #ffffff;
+  --red: #ff6961; --red-tint: rgba(255, 69, 58, .2);
+  --orange: #ffb340; --orange-tint: rgba(255, 159, 10, .2);
+  --green: #4cd964; --green-tint: rgba(48, 209, 88, .2);
+  --s0: #98989d; --s1: #7d7aff; --s2: #0a84ff; --s3: #64d2ff; --s4: #40c8e0; --s5: #bf5af2; --s6: #ff9f0a; --s7: #ff375f; --s8: #30d158;
+  --k-lecture: #0a84ff; --k-lab: #bf5af2; --k-study: #30d158; --k-work: #ff9f0a; --k-other: #98989d;
+  --today: #ff453a;
+  --shadow: 0 0 0 1px rgba(255, 255, 255, .04);
+  --sheet-shadow: 0 10px 40px rgba(0, 0, 0, .6);
+  color-scheme: dark }
+
+* { box-sizing: border-box }
+html { -webkit-text-size-adjust: 100% }
+body { background: var(--bg); color: var(--label); font: 15px/1.4 var(--font); letter-spacing: -.01em; font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased }
+::selection { background: color-mix(in srgb, var(--s2) 30%, transparent) }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--s2) 55%, transparent); outline-offset: 2px; border-radius: 8px }
+.num { font-variant-numeric: tabular-nums }
+.ico { width: 1em; height: 1em; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+
+/* Toolbar */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--bar) }
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--bar);
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); box-shadow: 0 .5px 0 var(--bar-edge) }
+.bar-in, .page { max-width: 1320px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)) }
+.bar-in { padding-block: 14px 12px; display: grid; grid-template-columns: 1fr auto auto; align-items: end; gap: 10px 16px }
+.title h1 { margin: 0; font: 700 34px/1.1 var(--font-display); letter-spacing: -.025em; text-wrap: balance }
+.title p { margin: 0 0 2px; color: var(--label-2); font-size: 13px; font-weight: 500; letter-spacing: 0 }
+.tools { display: flex; gap: 10px; align-items: center }
+.seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--fill-2); border-radius: 9px; padding: 2px; position: relative }
+.seg a { position: relative; z-index: 1; padding: 6px 16px; font-size: 13px; font-weight: 600; color: var(--label); text-decoration: none; text-align: center; border-radius: 7px; letter-spacing: -.005em }
+.seg .thumb { position: absolute; z-index: 0; top: 2px; bottom: 2px; left: 2px; border-radius: 7px; background: var(--surface); box-shadow: 0 3px 8px rgba(0, 0, 0, .12), 0 3px 1px rgba(0, 0, 0, .04);
+  width: calc((100% - 4px) / 3); transition: transform .35s cubic-bezier(.2, .8, .2, 1) }
+.round { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; border: 0; padding: 0; background: var(--accent); color: var(--on-accent); font-size: 18px; cursor: pointer }
+.banner { margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: var(--orange-tint); color: var(--orange); font-size: 14px; font-weight: 500 }
+
+/* Buttons */
+button { font: inherit; letter-spacing: inherit; color: inherit; -webkit-tap-highlight-color: transparent }
+button, .seg a, .card, .row-btn { transition: transform .12s ease-out, background-color .15s, opacity .15s }
+button:active:not(:disabled), .card:active { transform: scale(.97) }
+.btn { border: 0; border-radius: 10px; padding: 8px 14px; font-weight: 600; font-size: 15px; background: var(--fill-2); cursor: pointer }
+.btn.blue { background: var(--accent); color: var(--on-accent) }
+.btn.plain { background: transparent; color: var(--accent-text); padding-inline: 6px }
+.btn.destroy { background: transparent; color: var(--red) }
+.btn.destroy.armed { background: var(--red); color: #fff }
+.btn:disabled { opacity: .4; cursor: default }
+.mini { width: 28px; height: 28px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--fill); color: var(--label-2); font-size: 15px; cursor: pointer; padding: 0 }
+.mini:hover:not(:disabled) { color: var(--label) }
+.mini:disabled { opacity: .3; cursor: default }
+
+/* Page */
+.page { padding-block: 22px 64px; display: flex; flex-direction: column; gap: 30px }
+.section { display: flex; flex-direction: column; gap: 10px; min-width: 0 }
+.section-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-inline: 4px }
+.section-h h2 { margin: 0; font: 700 22px/1.2 var(--font-display); letter-spacing: -.02em }
+.section-h .aside { color: var(--label-2); font-size: 13px; font-weight: 500; letter-spacing: 0 }
+
+.group { background: var(--surface); border-radius: var(--r-group); box-shadow: var(--shadow); overflow: hidden }
+.row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 11px 16px; position: relative; min-height: 50px }
+.row + .row::before { content: ""; position: absolute; top: 0; right: 0; left: 16px; height: .5px; background: var(--sep) }
+.row .main { min-width: 0 }
+.row .t { font-weight: 600; overflow-wrap: anywhere }
+.row .sub { color: var(--label-2); font-size: 13px; overflow-wrap: anywhere; letter-spacing: 0 }
+.group.urgent { box-shadow: var(--shadow), inset 3px 0 0 var(--red) }
+.empty-row { padding: 18px 16px; color: var(--label-2); font-size: 14px; letter-spacing: 0 }
+
+.datebox { width: 46px; text-align: center; border-radius: 10px; padding: 4px 0; background: var(--fill); line-height: 1.1 }
+.datebox b { display: block; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums }
+.datebox span { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--label-2) }
+.datebox.soon { background: var(--orange-tint) } .datebox.soon b, .datebox.soon span { color: var(--orange) }
+.datebox.late, .datebox.now { background: var(--red-tint) } .datebox.late b, .datebox.late span, .datebox.now b, .datebox.now span { color: var(--red) }
+
+.pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--fill); color: var(--label-2); white-space: nowrap; letter-spacing: 0 }
+.pill.soon { background: var(--orange-tint); color: var(--orange) }
+.pill.late { background: var(--red-tint); color: var(--red) }
+.pill.good { background: var(--green-tint); color: var(--green) }
+.pill.bad { background: var(--red-tint); color: var(--red) }
+
+/* Smart tiles */
+.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px }
+.tile { background: var(--surface); border-radius: var(--r-group); box-shadow: var(--shadow); padding: 12px 14px; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 8px 10px; align-items: center }
+.tile .dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 16px }
+.tile b { justify-self: end; font: 700 26px/1 var(--font-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums }
+.tile > span:last-child { grid-column: 1 / -1; color: var(--label-2); font-size: 14px; font-weight: 600; letter-spacing: 0 }
+.overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 20px; align-items: start }
+
+/* Boards */
+.board { display: flex; gap: 14px; overflow-x: auto; padding: 2px 4px 14px; margin-inline: -4px; scroll-snap-type: x proximity; scroll-padding-inline: 4px; overscroll-behavior-x: contain }
+.board::-webkit-scrollbar { height: 8px } .board::-webkit-scrollbar-thumb { background: var(--fill-2); border-radius: 8px }
+.col { flex: 0 0 248px; display: flex; flex-direction: column; gap: 10px; scroll-snap-align: start; min-width: 0; border-radius: var(--r-group); padding: 2px; transition: background-color .15s }
+.col.drop { background: color-mix(in srgb, var(--s2) 12%, transparent) }
+.col-h { display: flex; align-items: center; gap: 8px; padding: 2px 6px; font-weight: 700; font-size: 15px }
+.col-h .sw { width: 10px; height: 10px; border-radius: 50%; flex: none }
+.col-h .n { margin-left: auto; color: var(--label-2); font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums }
+.col-empty { border: 1.5px dashed var(--sep); border-radius: var(--r-card); padding: 14px; color: var(--label-3); font-size: 13px; text-align: center; letter-spacing: 0 }
+.col-empty.wide { text-align: left; color: var(--label-2) }
+
+.card { background: var(--surface); border-radius: var(--r-card); box-shadow: var(--shadow); padding: 12px 12px 10px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; min-width: 0; text-align: left; user-select: none }
+.card:hover { box-shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 8px 22px rgba(0, 0, 0, .08) }
+.card .t { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; line-height: 1.25 }
+.card .sub { color: var(--label-2); font-size: 13px; overflow-wrap: anywhere; letter-spacing: 0; margin-top: 1px }
+.card .chips { display: flex; flex-wrap: wrap; gap: 5px }
+.card .chips .pill { white-space: normal; max-width: 100% }
+.card .foot { display: flex; align-items: center; gap: 6px }
+.card .foot .moves { margin-left: auto; display: flex; gap: 6px; align-items: center }
+.card.closed { opacity: .72 }
+.card { -webkit-touch-callout: none }
+.card.lifted { opacity: .3 }
+.card.ghost { position: fixed; z-index: 60; margin: 0; pointer-events: none; scale: 1.04; rotate: 1.5deg; box-shadow: 0 14px 34px rgba(0, 0, 0, .24); animation: lift .18s ease-out }
+@keyframes lift { from { scale: 1; rotate: 0deg; box-shadow: var(--shadow) } }
+/* Needs attention: due within 3 days (orange) or today/overdue (red) */
+.card.attn { --attn: var(--red); background: color-mix(in srgb, var(--attn) 8%, var(--surface)); box-shadow: var(--shadow), inset 3px 0 0 var(--attn) }
+.card.attn.soon { --attn: var(--orange) }
+.flag { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--attn) }
+.flag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor }
+.col-h .alert, .seg a .badge { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--red); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; letter-spacing: 0; font-variant-numeric: tabular-nums }
+.col-h .alert.soon { background: var(--orange-tint); color: var(--orange) }
+.seg a .badge { min-width: 16px; line-height: 16px; margin-left: 5px; vertical-align: 1px }
+.row.hot .t { color: var(--red) }
+.card.done .t { color: var(--label-3); text-decoration: line-through }
+.progress { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; flex: 1; max-width: 120px }
+.progress i { height: 4px; border-radius: 2px; background: var(--fill-2) }
+.ext { color: var(--accent-text); font-size: 13px; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 3px }
+.check { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--label-3); background: transparent; display: grid; place-items: center; padding: 0; cursor: pointer; flex: none; color: #fff; font-size: 14px }
+.check.on { background: var(--s2); border-color: var(--s2) }
+.task-top { display: flex; gap: 10px; align-items: flex-start }
+.add-row { border: 0; background: transparent; color: var(--accent-text); font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 6px; padding: 8px 8px; border-radius: 10px; cursor: pointer; align-self: flex-start }
+.add-row:hover { background: var(--fill) }
+
+/* Week */
+.cal { background: var(--surface); border-radius: var(--r-group); box-shadow: var(--shadow); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity }
+.cal-grid { display: grid; grid-template-columns: 56px repeat(7, minmax(120px, 1fr)); min-width: 896px }
+.cal-h { position: sticky; top: 0; padding: 10px 6px 8px; text-align: center; border-bottom: .5px solid var(--sep); scroll-snap-align: start; background: var(--surface) }
+.cal-h span { display: block; font-size: 12px; font-weight: 600; color: var(--label-2); text-transform: uppercase; letter-spacing: .04em }
+.cal-h b { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font-size: 19px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums }
+.cal-h.today span { color: var(--today) } .cal-h.today b { background: var(--today); color: #fff }
+.cal-corner { position: sticky; left: 0; z-index: 3; background: var(--surface); border-bottom: .5px solid var(--sep) }
+.hours { position: sticky; left: 0; z-index: 2; background: var(--surface) }
+.hours span { position: absolute; right: 8px; transform: translateY(-50%); font-size: 11px; font-weight: 500; color: var(--label-3); font-variant-numeric: tabular-nums; letter-spacing: 0 }
+.day { position: relative; border-left: .5px solid var(--sep); cursor: copy;
+  background-image: repeating-linear-gradient(to bottom, var(--sep) 0 .5px, transparent .5px 48px) }
+.day:hover { background-color: color-mix(in srgb, var(--fill) 50%, transparent) }
+.ev { position: absolute; left: 3px; right: 4px; border-radius: 6px; padding: 4px 7px; overflow: hidden; cursor: pointer; border: 0; text-align: left; font-size: 12px; line-height: 1.25; letter-spacing: 0;
+  background: color-mix(in srgb, var(--k) 18%, var(--surface)); color: color-mix(in srgb, var(--k) 70%, var(--label)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 35%, transparent) }
+.ev b { display: block; font-weight: 600; overflow-wrap: anywhere }
+.ev span { opacity: .9 }
+.now-line { position: absolute; left: -4px; right: 0; height: 2px; background: var(--today); z-index: 1; pointer-events: none }
+.now-line::before { content: ""; position: absolute; left: -1px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--today) }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--label-2); font-weight: 500; letter-spacing: 0; padding-inline: 4px }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--k) }
+.hint { color: var(--label-2); font-size: 13px; margin: 0; padding-inline: 4px; letter-spacing: 0 }
+
+/* Sheet */
+dialog { border: 0; padding: 0; background: var(--bg); color: var(--label); border-radius: 16px; width: min(560px, calc(100vw - 32px)); max-height: min(86vh, 820px); box-shadow: var(--sheet-shadow);
+  opacity: 0; transform: translateY(12px) scale(.97); transition: opacity .22s ease-out, transform .32s cubic-bezier(.2, .9, .25, 1), overlay .32s allow-discrete, display .32s allow-discrete }
+dialog.in { opacity: 1; transform: none }
+dialog::backdrop { background: rgba(0, 0, 0, 0); transition: background-color .25s }
+dialog.in::backdrop { background: rgba(0, 0, 0, .32) }
+.sheet-h { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 10px 10px; background: var(--bar);
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px) }
+.sheet-h h2 { margin: 0; font-size: 17px; font-weight: 600; text-align: center }
+.sheet-h .r { justify-self: end } .sheet-h .l { justify-self: start }
+.grab { display: none }
+.sheet-body { padding: 8px 16px 20px; display: flex; flex-direction: column; gap: 22px; overflow-y: auto }
+.form-group { background: var(--surface); border-radius: 12px; overflow: hidden }
+.field { display: grid; grid-template-columns: 132px 1fr; align-items: center; gap: 10px; padding: 0 14px; min-height: 46px; position: relative }
+.field + .field::before { content: ""; position: absolute; top: 0; right: 0; left: 14px; height: .5px; background: var(--sep) }
+.field label { font-size: 15px; color: var(--label) }
+.field input, .field select, .field textarea { font: inherit; color: var(--label); background: transparent; border: 0; padding: 12px 0; width: 100%; min-width: 0; text-align: right; outline: none; letter-spacing: inherit }
+.field select { -webkit-appearance: none; appearance: none; cursor: pointer; text-align: right; text-align-last: right; padding-right: 18px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 9.5l4-4 4 4M8 14.5l4 4 4-4'/%3E%3C/svg%3E") no-repeat right center / 14px }
+.field select option { background: var(--surface); color: var(--label) }
+.field input::placeholder, .field textarea::placeholder { color: var(--label-3) }
+.field.stack { grid-template-columns: 1fr; gap: 0; padding-top: 10px }
+.field.stack label { font-size: 13px; color: var(--label-2) }
+.field.stack input, .field.stack textarea { text-align: left; padding-top: 4px }
+.field textarea { min-height: 84px; resize: vertical }
+.field:focus-within label { color: var(--accent-text) }
+.group-label { margin: 0 0 6px 14px; font-size: 13px; color: var(--label-2); text-transform: uppercase; letter-spacing: .02em; font-weight: 500 }
+.history { list-style: none; margin: 0; padding: 0 }
+.history li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; font-size: 14px; position: relative }
+.history li + li::before { content: ""; position: absolute; top: 0; right: 0; left: 14px; height: .5px; background: var(--sep) }
+.history li span:last-child { color: var(--label-2); font-variant-numeric: tabular-nums }
+.err { color: var(--red); font-size: 14px; margin: 0 4px; font-weight: 500 }
+.sheet-foot { display: flex; justify-content: center }
+
+@media (max-width: 900px) {
+  .overview { grid-template-columns: 1fr }
+  .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+}
+@media (max-width: 640px) {
+  .bar-in { grid-template-columns: 1fr auto; padding-block: 10px 10px }
+  .title h1 { font-size: 30px }
+  .tools { grid-column: 1 / -1; grid-row: 2 } .tools .seg { flex: 1 }
+  .seg a { padding-inline: 4px; white-space: nowrap }
+  .bar-in > .round { grid-column: 2; grid-row: 1; align-self: center }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .board { scroll-snap-type: x mandatory; gap: 12px }
+  .col { flex-basis: calc(100% - 28px) }
+  dialog { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 14px 14px 0 0; max-height: 92vh; transform: translateY(100%); padding-bottom: env(safe-area-inset-bottom, 0px) }
+  dialog.in { transform: none }
+  .grab { display: block; width: 36px; height: 5px; border-radius: 3px; background: var(--fill-2); margin: 6px auto 0 }
+  .field { grid-template-columns: 108px 1fr }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before { transition-duration: .01ms !important }
+  .card.ghost { animation: none; rotate: 0deg; scale: 1 }
+  dialog { transform: none !important; transition: opacity .2s !important }
+  button:active:not(:disabled), .card:active { transform: none }
+}
+@media (prefers-reduced-transparency: reduce) { .bar, .sheet-h, body::before { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none } }
+</style>
+<style>
+/* Standalone app: keep content clear of the notch and home bar. */
+body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
+[hidden] { display: none !important }
+</style>
+<script src="store.js"></script>
+</head>
+<body>
+<header class="bar">
+  <div class="bar-in">
+    <div class="title"><p id="subtitle"></p><h1 id="view-title">Applications</h1></div>
+    <div class="tools">
+      <nav class="seg" aria-label="Sections"><span class="thumb" id="seg-thumb"></span>
+        <a href="#applications" data-view="applications">Applications</a><a href="#tasks" data-view="tasks">Tasks</a><a href="#week" data-view="week">Week</a>
+      </nav>
+    </div>
+    <button class="round" id="add" aria-label="Add"></button>
+  </div>
+</header>
+
+<div class="page">
+  <div class="banner" id="banner" hidden></div>
+
+  <section id="v-applications" class="view section" style="gap:30px">
+    <div class="overview">
+      <div class="section">
+        <div class="section-h"><h2>Needs Doing</h2><span class="aside" id="urgent-count">Overdue and next 14 days</span></div>
+        <div class="group" id="upnext"></div>
+      </div>
+      <div class="section">
+        <div class="section-h"><h2>Summary</h2><span class="aside" id="reply-rate"></span></div>
+        <div class="tiles" id="tiles" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
+      </div>
+    </div>
+    <div class="section">
+      <div class="section-h"><h2>Pipeline</h2><button class="btn plain" id="toggle-closed" hidden></button></div>
+      <div class="board" id="app-board"></div>
+    </div>
+  </section>
+
+  <section id="v-tasks" class="view section" hidden>
+    <div class="section-h"><h2>Board</h2><button class="btn plain" id="clear-done">Clear Done</button></div>
+    <div class="board" id="task-board"></div>
+  </section>
+
+  <section id="v-week" class="view section" hidden>
+    <div class="section-h"><h2 id="week-label">This Week</h2><div class="legend" id="legend"></div></div>
+    <div class="cal" id="cal"><div class="cal-grid" id="tt"></div></div>
+    <p class="hint">Click an empty time to add a block. Blocks repeat every week.</p>
+  </section>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlg-title"><form id="dlg-form" method="dialog"></form></dialog>
+
+<script>
+(() => {
+  // ---------- constants ----------
+  const STAGES = [
+    { k: "planned",   n: "Not Started" },
+    { k: "started",   n: "Started" },
+    { k: "submitted", n: "Submitted" },
+    { k: "test",      n: "Online Tests" },
+    { k: "video",     n: "Video Interview" },
+    { k: "phone",     n: "Phone Call" },
+    { k: "ac",        n: "Assessment Centre" },
+    { k: "final",     n: "Final Interview" },
+    { k: "offer",     n: "Offer" },
+  ];
+  const STAGE_I = Object.fromEntries(STAGES.map((s, i) => [s.k, i]));
+  const OUTCOMES = [["active", "In Progress"], ["offer", "Offer"], ["accepted", "Accepted"], ["rejected", "Rejected"], ["withdrawn", "Withdrawn"], ["expired", "Expired"]];
+  const KINDS = [["placement", "Placement"], ["internship", "Internship"], ["graduate", "Graduate Scheme"], ["job", "Job"], ["other", "Other"]];
+  const TASK_COLS = [["backlog", "Backlog"], ["todo", "To Do"], ["doing", "Doing"], ["done", "Done"]];
+  const TASK_SW = { backlog: "var(--s0)", todo: "var(--s2)", doing: "var(--s6)", done: "var(--s8)" };
+  const SLOT_KINDS = [["lecture", "Lecture"], ["lab", "Lab"], ["study", "Study"], ["work", "Work"], ["other", "Other"]];
+  const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const H0 = 8, H1 = 22, PX_HALF = 24;
+
+  // ---------- icons (SF-style line glyphs) ----------
+  const ICONS = {
+    plus: "M12 5v14M5 12h14",
+    left: "M14.5 6l-6 6 6 6",
+    right: "M9.5 6l6 6-6 6",
+    check: "M5.5 12.5l4 4 9-9",
+    out: "M14 5h5v5M19 5l-8 8M17 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4",
+    tray: "M4 13l2.2-7.3A1 1 0 0 1 7.2 5h9.6a1 1 0 0 1 1 .7L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 13h5l1 2h4l1-2h5",
+    flag: "M5 21V4M5 4h11l-2 4 2 4H5",
+    star: "M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z",
+    x: "M7 7l10 10M17 7L7 17",
+    arrow: "M5 12h14M13 6l6 6-6 6",
+  };
+  function icon(name) {
+    const NS = "http://www.w3.org/2000/svg";
+    const s = document.createElementNS(NS, "svg");
+    s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "ico"); s.setAttribute("aria-hidden", "true");
+    const p = document.createElementNS(NS, "path"); p.setAttribute("d", ICONS[name]); s.append(p);
+    return s;
+  }
+
+  // ---------- helpers ----------
+  const $ = (id) => document.getElementById(id);
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === "class") el.className = v;
+      else if (k === "text") el.textContent = v;
+      else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else if (k === "style") el.style.cssText = v;
+      else el.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of kids.flat()) if (c != null && c !== false) el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    return el;
+  }
+  const str = (v) => (typeof v === "string" ? v : v == null ? "" : String(v));
+  const pad = (n) => String(n).padStart(2, "0");
+  const isoOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const isoToday = () => isoOf(new Date());
+  const isIso = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+  const parseIso = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
+  function daysUntil(iso) {
+    if (!isIso(iso)) return null;
+    const t = new Date(); t.setHours(0, 0, 0, 0);
+    return Math.round((parseIso(iso) - t) / 86400000);
+  }
+  const fmtDate = (iso) => (isIso(iso) ? parseIso(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) : "");
+  function relDays(n) { return n === 0 ? "Today" : n === 1 ? "Tomorrow" : n === -1 ? "Yesterday" : n < 0 ? `${-n} days late` : `In ${n} days`; }
+  function urgency(n) { return n == null ? "" : n <= 0 ? "late" : n <= 3 ? "soon" : ""; }
+  function duePill(iso) {
+    const n = daysUntil(iso); if (n == null) return null;
+    return h("span", { class: "pill " + urgency(n), title: fmtDate(iso), text: n > 6 || n < -6 ? fmtDate(iso) : relDays(n) });
+  }
+  // Needs attention = due within 3 days. Red for today/overdue, orange otherwise.
+  function attn(iso) {
+    const n = daysUntil(iso);
+    if (n == null || n > 3) return null;
+    return { lvl: n <= 0 ? "late" : "soon", label: n < 0 ? "Overdue" : n === 0 ? "Due today" : n === 1 ? "Due tomorrow" : "Due soon" };
+  }
+  const appAttn = (a) => (a.outcome || "active") === "active" ? attn(a.next) : null;
+  const taskAttn = (t) => t.col !== "done" ? attn(t.due) : null;
+  function flagCard(card, a) { if (!a) return; card.classList.add("attn", a.lvl); card.prepend(h("div", { class: "flag", text: a.label })); }
+  function colAlert(flags) {
+    const n = flags.length; if (!n) return null;
+    return h("span", { class: "alert" + (flags.some((f) => f.lvl === "late") ? "" : " soon"), title: `${n} need${n === 1 ? "s" : ""} attention`, text: String(n) });
+  }
+  function updateBadges() {
+    const counts = { applications: S.apps.filter(appAttn).length, tasks: S.tasks.filter(taskAttn).length };
+    document.querySelectorAll(".seg a[data-view]").forEach((a) => {
+      a.querySelector(".badge")?.remove();
+      const n = counts[a.dataset.view];
+      if (n) a.append(h("span", { class: "badge", "aria-label": `${n} need attention`, text: String(n) }));
+    });
+  }
+  const toMin = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(str(t)); return m ? +m[1] * 60 + +m[2] : null; };
+  const safeUrl = (u) => (/^https:\/\//i.test(str(u)) ? str(u) : null);
+  const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+  const stageColor = (i) => `var(--s${Math.max(0, Math.min(8, i))})`;
+
+  // ---------- state + db ----------
+  const S = { apps: [], tasks: [], slots: [], loaded: { apps: false, tasks: false, slots: false } };
+  let db = null;
+  function banner(msg) { const b = $("banner"); b.textContent = msg || ""; b.hidden = !msg; }
+
+  async function save(coll, id, data) {
+    if (!db) { banner("Saving isn't available in this browser. Turn off private browsing, then reload."); return false; }
+    try {
+      if (id) await db.collection(coll).doc(id).set(data);
+      else await db.collection(coll).add(data);
+      return true;
+    } catch (e) {
+      banner(e && e.code === "quota_exceeded" ? "Storage is full. Delete some old items, then try again." : "That change didn't save. Check your connection and try again.");
+      return false;
+    }
+  }
+  async function remove(coll, id) {
+    if (!db) return false;
+    try { await db.collection(coll).doc(id).delete(); return true; }
+    catch (e) { banner("Couldn't delete that. Check your connection and try again."); return false; }
+  }
+  function subscribe(coll) {
+    const timer = setTimeout(() => { if (!S.loaded[coll]) banner("Your saved items can't be reached yet. They'll appear when the connection returns."); }, 10000);
+    db.collection(coll).onSnapshot((snap) => {
+      S[coll] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      if (!snap.metadata.fromCache) { S.loaded[coll] = true; clearTimeout(timer); if (Object.values(S.loaded).every(Boolean)) banner(""); }
+      render();
+    }, () => { clearTimeout(timer); S.loaded[coll] = true; banner("Couldn't load your " + coll + ". Reload the page to try again."); render(); });
+  }
+
+  // ---------- sheet ----------
+  const dlg = $("dlg"), form = $("dlg-form");
+  function closeSheet() {
+    dlg.classList.remove("in");
+    const done = () => { if (dlg.open) dlg.close(); };
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return done();
+    setTimeout(done, 280);
+  }
+  dlg.addEventListener("cancel", (e) => { e.preventDefault(); closeSheet(); });
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) closeSheet(); });
+
+  function openSheet({ title, groups, values, extra, onSave, onDelete }) {
+    form.replaceChildren();
+    const inputs = {};
+    const body = h("div", { class: "sheet-body" });
+    for (const g of groups) {
+      const box = h("div", { class: "form-group" });
+      for (const f of g) {
+        const id = "f-" + f.key;
+        let input;
+        if (f.type === "select") input = h("select", { id }, f.options.map(([v, n]) => h("option", { value: v, text: n })));
+        else if (f.type === "textarea") input = h("textarea", { id, placeholder: f.placeholder });
+        else input = h("input", { id, type: f.type || "text", placeholder: f.placeholder, autocomplete: "off" });
+        input.value = str(values[f.key] ?? f.def ?? "");
+        inputs[f.key] = input;
+        box.append(h("div", { class: "field" + (f.stack ? " stack" : "") }, h("label", { for: id, text: f.label }), input));
+      }
+      body.append(box);
+    }
+    if (extra) body.append(extra);
+    const err = h("p", { class: "err", hidden: true, role: "alert" });
+    body.append(err);
+    if (onDelete) {
+      const del = h("button", { type: "button", class: "btn destroy", text: "Delete" });
+      del.addEventListener("click", async () => {
+        if (!del.classList.contains("armed")) { del.classList.add("armed"); del.textContent = "Tap again to delete"; return; }
+        if (await onDelete()) closeSheet();
+      });
+      body.append(h("div", { class: "sheet-foot" }, del));
+    }
+    const saveBtn = h("button", { type: "submit", class: "btn plain r", style: "font-weight:700", text: values && values.__edit ? "Done" : "Add" });
+    form.append(
+      h("div", { class: "grab" }),
+      h("div", { class: "sheet-h" }, h("button", { type: "button", class: "btn plain l", text: "Cancel", onclick: closeSheet }), h("h2", { id: "dlg-title", text: title }), saveBtn),
+      body,
+    );
+    form.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const out = {};
+      for (const k in inputs) out[k] = inputs[k].value.trim();
+      const msg = onSave.validate ? onSave.validate(out) : null;
+      if (msg) { err.textContent = msg; err.hidden = false; return; }
+      saveBtn.disabled = true;
+      const ok = await onSave(out);
+      saveBtn.disabled = false;
+      if (ok) closeSheet();
+    };
+    dlg.showModal();
+    requestAnimationFrame(() => requestAnimationFrame(() => dlg.classList.add("in")));
+    const firstEmpty = Object.keys(inputs).find((k) => !inputs[k].value && inputs[k].tagName !== "SELECT");
+    if (firstEmpty && matchMedia("(hover: hover)").matches) inputs[firstEmpty].focus();
+  }
+
+  // ---------- applications ----------
+  const out = (a) => a.outcome || "active";
+  const isClosed = (a) => ["rejected", "withdrawn", "expired"].includes(out(a));
+  function editApp(app) {
+    const v = app ? { ...app, __edit: true } : { applied: isoToday() };
+    const hist = Array.isArray(v.history) ? v.history : [];
+    const groups = [
+      [{ key: "company", label: "Company", placeholder: "Arm" }, { key: "role", label: "Role", placeholder: "Hardware Engineering Intern" }, { key: "kind", label: "Type", type: "select", options: KINDS, def: "placement" }],
+      [{ key: "stage", label: "Stage", type: "select", options: STAGES.map((s) => [s.k, s.n]), def: "submitted" }, { key: "outcome", label: "Status", type: "select", options: OUTCOMES, def: "active" }, { key: "applied", label: "Applied", type: "date" }],
+      [{ key: "next", label: "Next Date", type: "date" }, { key: "nextNote", label: "What's Due", placeholder: "HireVue deadline" }],
+      [{ key: "link", label: "Link", type: "url", placeholder: "https://", stack: true }, { key: "notes", label: "Notes", type: "textarea", stack: true }],
+    ];
+    const extra = hist.length ? h("div", {}, h("p", { class: "group-label", text: "History" }),
+      h("ul", { class: "history form-group" }, hist.slice().reverse().map((e) => h("li", {}, h("span", { text: labelFor(e) }), h("span", { text: fmtDate(e.date) || str(e.date) }))))) : null;
+    const onSave = async (o) => {
+      const now = isoToday();
+      const history = hist.slice();
+      if (!app) history.push({ stage: o.stage, date: o.applied || now });
+      else {
+        if (o.stage !== app.stage) history.push({ stage: o.stage, date: now });
+        if (o.outcome !== out(app)) history.push({ outcome: o.outcome, date: now });
+      }
+      if (o.stage === "offer" && o.outcome === "active") o.outcome = "offer";
+      return save("apps", app && app.id, { ...o, history, updated: now });
+    };
+    onSave.validate = (o) => (!o.company ? "Add the company name." : o.link && !safeUrl(o.link) ? "Links need to start with https://" : null);
+    openSheet({ title: app ? "Application" : "New Application", groups, values: v, extra, onSave, onDelete: app ? () => remove("apps", app.id) : null });
+  }
+  function labelFor(e) {
+    if (e.outcome) return "Marked " + (OUTCOMES.find(([k]) => k === e.outcome) || [0, e.outcome])[1];
+    return (STAGES[STAGE_I[e.stage]] || { n: str(e.stage) }).n;
+  }
+  async function moveApp(app, dir) {
+    const i = (STAGE_I[app.stage] ?? 0) + dir;
+    if (i < 0 || i >= STAGES.length) return;
+    const stage = STAGES[i].k;
+    const history = (Array.isArray(app.history) ? app.history : []).concat({ stage, date: isoToday() });
+    const { id, ...rest } = app;
+    await save("apps", id, { ...rest, stage, outcome: stage === "offer" ? "offer" : out(rest) === "offer" ? "active" : out(rest), history, updated: isoToday() });
+  }
+
+  const finePointer = matchMedia("(pointer: fine)").matches;
+  function cardShell(label, onOpen, dragData) {
+    const card = h("div", { class: "card", tabindex: "0", role: "button", "aria-label": label });
+    card.draggable = finePointer; // mouse: native drag; touch: press-and-hold below
+    card.addEventListener("click", (e) => { if (Date.now() - touchDragEndedAt < 400) return; if (!e.target.closest("button,a")) onOpen(); });
+    card.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === card) { e.preventDefault(); onOpen(); } });
+    card.addEventListener("dragstart", (e) => e.dataTransfer.setData("text/plain", dragData));
+    touchDraggable(card, dragData);
+    return card;
+  }
+
+  // ---------- touch drag: press and hold a card, then drag it to another column ----------
+  let tDrag = null, touchDragEndedAt = 0;
+  function touchDraggable(card, data) {
+    let timer = 0, sx = 0, sy = 0;
+    const cancel = () => { clearTimeout(timer); timer = 0; };
+    card.addEventListener("touchstart", (e) => {
+      if (e.touches.length !== 1 || e.target.closest("button,a")) return;
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+      timer = setTimeout(() => { timer = 0; startTouchDrag(card, data, sx, sy); }, 350);
+    }, { passive: true });
+    card.addEventListener("touchmove", (e) => { if (timer && Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 8) cancel(); }, { passive: true });
+    card.addEventListener("touchend", cancel);
+    card.addEventListener("touchcancel", cancel);
+    card.addEventListener("contextmenu", (e) => { if (timer || tDrag) e.preventDefault(); });
+  }
+  function startTouchDrag(card, data, x, y) {
+    const r = card.getBoundingClientRect();
+    const ghost = card.cloneNode(true);
+    ghost.classList.add("ghost");
+    ghost.removeAttribute("tabindex");
+    ghost.setAttribute("aria-hidden", "true");
+    Object.assign(ghost.style, { width: r.width + "px", left: r.left + "px", top: r.top + "px" });
+    document.body.append(ghost);
+    card.classList.add("lifted");
+    const board = card.closest(".board");
+    if (board) board.style.scrollSnapType = "none";
+    try { navigator.vibrate?.(10); } catch {}
+    tDrag = { card, data, ghost, board, ox: x - r.left, oy: y - r.top, r, x, y, over: null, raf: 0 };
+    tDrag.raf = requestAnimationFrame(autoScrollDrag);
+  }
+  function dropTargetAt(x, y, board) {
+    const col = document.elementFromPoint(x, y)?.closest("[data-dz]");
+    return col && board && board.contains(col) ? col : null;
+  }
+  function hoverDrop() {
+    const col = dropTargetAt(tDrag.x, tDrag.y, tDrag.board);
+    if (col !== tDrag.over) { tDrag.over?.classList.remove("drop"); col?.classList.add("drop"); tDrag.over = col; }
+  }
+  function autoScrollDrag() {
+    const d = tDrag; if (!d) return;
+    if (d.board) {
+      const br = d.board.getBoundingClientRect(), edge = 44;
+      const v = d.x < br.left + edge ? -1 : d.x > br.right - edge ? 1 : 0;
+      if (v) { d.board.scrollLeft += v * 10; hoverDrop(); }
+    }
+    const vy = d.y < 110 ? -1 : d.y > innerHeight - 60 ? 1 : 0;
+    if (vy) { scrollBy(0, vy * 8); hoverDrop(); }
+    d.raf = requestAnimationFrame(autoScrollDrag);
+  }
+  document.addEventListener("touchmove", (e) => {
+    if (!tDrag) return;
+    e.preventDefault(); // hold the page still while a card is lifted
+    const t = e.touches[0]; tDrag.x = t.clientX; tDrag.y = t.clientY;
+    tDrag.ghost.style.translate = `${t.clientX - tDrag.ox - tDrag.r.left}px ${t.clientY - tDrag.oy - tDrag.r.top}px`;
+    hoverDrop();
+  }, { passive: false });
+  function endTouchDrag(cancelled) {
+    const d = tDrag; if (!d) return;
+    tDrag = null; touchDragEndedAt = Date.now();
+    cancelAnimationFrame(d.raf);
+    d.over?.classList.remove("drop");
+    if (d.board) d.board.style.scrollSnapType = "";
+    const col = cancelled ? null : dropTargetAt(d.x, d.y, d.board);
+    const finish = () => { d.ghost.remove(); d.card.classList.remove("lifted"); };
+    if (col && col._drop) { col._drop(d.data); finish(); return; }
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return finish();
+    Object.assign(d.ghost.style, { transition: "translate .28s cubic-bezier(.2,.9,.25,1), scale .28s, rotate .28s", translate: "0px 0px", scale: "1", rotate: "0deg" });
+    setTimeout(finish, 290);
+  }
+  document.addEventListener("touchend", () => endTouchDrag(false));
+  document.addEventListener("touchcancel", () => endTouchDrag(true));
+  function appCard(app) {
+    const si = STAGE_I[app.stage] ?? 0;
+    const closed = isClosed(app);
+    const card = cardShell(`${str(app.company)}, ${STAGES[si].n}`, () => editApp(app), "app:" + app.id);
+    if (closed) card.classList.add("closed");
+    const chips = h("div", { class: "chips" });
+    const kind = KINDS.find(([k]) => k === app.kind);
+    if (closed) chips.append(h("span", { class: "pill bad", text: ({ rejected: "Rejected at ", expired: "Expired at " }[out(app)] || "Withdrew at ") + STAGES[si].n }));
+    else if (out(app) === "offer" || out(app) === "accepted") chips.append(h("span", { class: "pill good", text: out(app) === "accepted" ? "Accepted" : "Offer" }));
+    if (!closed && app.next) { const p = duePill(app.next); if (p) { if (app.nextNote) p.textContent = str(app.nextNote) + " · " + p.textContent; chips.append(p); } }
+    if (kind) chips.append(h("span", { class: "pill", text: kind[1] }));
+    const prog = h("div", { class: "progress", "aria-hidden": "true" }, STAGES.slice(1).map((_, i) => h("i", { style: i < si ? `background:${closed ? "var(--label-3)" : stageColor(si)}` : "" })));
+    const link = safeUrl(app.link);
+    card.append(
+      h("div", {}, h("div", { class: "t", text: str(app.company) }), app.role ? h("div", { class: "sub", text: str(app.role) }) : null),
+      chips.childNodes.length ? chips : null,
+      h("div", { class: "foot" }, prog, h("div", { class: "moves" },
+        link ? h("a", { href: link, target: "_blank", rel: "noopener", class: "ext", "aria-label": "Open job page" }, "Open", icon("out")) : null,
+        closed ? null : h("button", { class: "mini", "aria-label": "Move back a stage", disabled: si === 0, onclick: () => moveApp(app, -1) }, icon("left")),
+        closed ? null : h("button", { class: "mini", "aria-label": "Move to next stage", disabled: si === STAGES.length - 1, onclick: () => moveApp(app, 1) }, icon("right")))),
+    );
+    flagCard(card, appAttn(app));
+    return card;
+  }
+  function dropZone(col, onDropId) {
+    col.dataset.dz = "";
+    col._drop = onDropId;
+    col.addEventListener("dragover", (e) => { e.preventDefault(); col.classList.add("drop"); });
+    col.addEventListener("dragleave", (e) => { if (!col.contains(e.relatedTarget)) col.classList.remove("drop"); });
+    col.addEventListener("drop", (e) => { e.preventDefault(); col.classList.remove("drop"); onDropId(e.dataTransfer.getData("text/plain")); });
+  }
+  function keepScroll(el, fn) { const x = el.scrollLeft; fn(); el.scrollLeft = x; }
+
+  function renderApps() {
+    const apps = S.apps;
+    const loading = db && !S.loaded.apps;
+    // Up Next
+    const items = [];
+    for (const a of apps) if (out(a) === "active" && isIso(a.next)) items.push({ d: a.next, t: str(a.company), s: str(a.nextNote) || STAGES[STAGE_I[a.stage] ?? 0].n, open: () => editApp(a) });
+    for (const t of S.tasks) if (t.col !== "done" && isIso(t.due)) items.push({ d: t.due, t: str(t.title), s: t.tag ? "Task · " + str(t.tag) : "Task", open: () => editTask(t) });
+    const soon = items.filter((i) => daysUntil(i.d) <= 14).sort((a, b) => a.d.localeCompare(b.d)).slice(0, 8);
+    const urgentN = soon.filter((i) => daysUntil(i.d) <= 3).length;
+    $("urgent-count").textContent = urgentN ? `${urgentN} due within 3 days` : "Overdue and next 14 days";
+    $("urgent-count").style.color = urgentN ? "var(--red)" : "";
+    $("upnext").replaceChildren(...(soon.length ? soon.map((i) => {
+      const n = daysUntil(i.d), d = parseIso(i.d);
+      const row = h("div", { class: "row" + (n <= 0 ? " hot" : ""), role: "button", tabindex: "0", style: "cursor:pointer" },
+        h("div", { class: "datebox " + (n === 0 ? "now" : urgency(n)) }, h("span", { text: d.toLocaleDateString("en-GB", { weekday: "short" }) }), h("b", { text: String(d.getDate()) })),
+        h("div", { class: "main" }, h("div", { class: "t", text: i.t }), h("div", { class: "sub", text: i.s })),
+        h("span", { class: "pill " + urgency(n), text: relDays(n) }));
+      row.addEventListener("click", i.open);
+      row.addEventListener("keydown", (e) => { if (e.key === "Enter") i.open(); });
+      return row;
+    }) : [h("div", { class: "empty-row", text: loading ? "Loading…" : "Nothing due in the next two weeks. Add a Next Date to an application or a due date to a task." })]));
+    $("upnext").classList.toggle("urgent", urgentN > 0);
+
+    // Tiles
+    const submitted = apps.filter((a) => (STAGE_I[a.stage] ?? 0) >= STAGE_I.submitted);
+    const progressed = apps.filter((a) => (STAGE_I[a.stage] ?? 0) > STAGE_I.submitted);
+    const tiles = [
+      ["tray", "var(--s2)", apps.length, "All"],
+      ["arrow", "var(--s6)", apps.filter((a) => out(a) === "active").length, "In Progress"],
+      ["star", "var(--s8)", apps.filter((a) => ["offer", "accepted"].includes(out(a))).length, "Offers"],
+      ["x", "var(--s0)", apps.filter(isClosed).length, "Closed"],
+    ];
+    $("tiles").replaceChildren(...tiles.map(([ic, c, n, l]) => h("div", { class: "tile" }, h("span", { class: "dot", style: `background:${c}` }, icon(ic)), h("b", { text: String(n) }), h("span", { text: l }))));
+    $("reply-rate").textContent = submitted.length ? `${Math.round((progressed.length / submitted.length) * 100)}% got past submission` : "";
+
+    // Board
+    const board = $("app-board");
+    const cols = STAGES.map((s, i) => {
+      const inCol = apps.filter((a) => (STAGE_I[a.stage] ?? 0) === i && !isClosed(a)).sort((a, b) => str(a.next || "9999").localeCompare(str(b.next || "9999")));
+      if (i <= STAGE_I.started && !inCol.length && apps.length) return null;
+      const col = h("div", { class: "col" },
+        h("div", { class: "col-h" }, h("span", { class: "sw", style: `background:${stageColor(i)}` }), s.n, colAlert(inCol.map(appAttn).filter(Boolean)), h("span", { class: "n", text: String(inCol.length) })),
+        inCol.length ? inCol.map(appCard) : h("div", { class: "col-empty" + (i === 0 && !apps.length ? " wide" : ""), text: i === 0 && !apps.length ? (loading ? "Loading…" : "No applications yet. Tap + to add your first.") : "None" }));
+      dropZone(col, (data) => { const a = data.startsWith("app:") && apps.find((x) => x.id === data.slice(4)); if (a && a.stage !== s.k) moveApp(a, i - (STAGE_I[a.stage] ?? 0)); });
+      return col;
+    }).filter(Boolean);
+    const closed = apps.filter(isClosed).sort((a, b) => str(b.updated).localeCompare(str(a.updated)));
+    const showClosed = store.get("org.showClosed") === "1";
+    const tog = $("toggle-closed");
+    tog.hidden = !closed.length;
+    tog.textContent = showClosed ? "Hide Closed" : `Show Closed (${closed.length})`;
+    if (showClosed) cols.push(h("div", { class: "col" }, h("div", { class: "col-h" }, h("span", { class: "sw", style: "background:var(--red)" }), "Closed", h("span", { class: "n", text: String(closed.length) })),
+      closed.length ? closed.map(appCard) : h("div", { class: "col-empty wide", text: "Rejections and withdrawals land here, with the stage they reached." })));
+    keepScroll(board, () => board.replaceChildren(...cols));
+  }
+
+  // ---------- tasks ----------
+  function editTask(t, col) {
+    const v = t ? { ...t, __edit: true } : { col: col || "todo" };
+    const groups = [
+      [{ key: "title", label: "Title", placeholder: "Finish FPGA lab report", stack: true }],
+      [{ key: "col", label: "List", type: "select", options: TASK_COLS, def: "todo" }, { key: "due", label: "Due", type: "date" }, { key: "tag", label: "Tag", placeholder: "EE4-DSP" }],
+      [{ key: "notes", label: "Notes", type: "textarea", stack: true }],
+    ];
+    const onSave = (o) => save("tasks", t && t.id, { ...o, created: (t && t.created) || isoToday() });
+    onSave.validate = (o) => (o.title ? null : "Give the task a title.");
+    openSheet({ title: t ? "Task" : "New Task", groups, values: v, onSave, onDelete: t ? () => remove("tasks", t.id) : null });
+  }
+  function moveTask(t, k) { const { id, ...rest } = t; return save("tasks", id, { ...rest, col: k }); }
+  function renderTasks() {
+    const board = $("task-board");
+    const cols = TASK_COLS.map(([k, n], ci) => {
+      const inCol = S.tasks.filter((t) => (t.col || "todo") === k).sort((a, b) => str(a.due || "9999").localeCompare(str(b.due || "9999")));
+      const col = h("div", { class: "col", style: "flex-basis:280px" },
+        h("div", { class: "col-h" }, h("span", { class: "sw", style: `background:${TASK_SW[k]}` }), n, colAlert(inCol.map(taskAttn).filter(Boolean)), h("span", { class: "n", text: String(inCol.length) })),
+        inCol.map((t) => {
+          const done = k === "done";
+          const card = cardShell(str(t.title), () => editTask(t), "task:" + t.id);
+          if (done) card.classList.add("done");
+          const chips = h("div", { class: "chips" }, !done ? duePill(t.due) : null, t.tag ? h("span", { class: "pill", text: str(t.tag) }) : null);
+          card.append(
+            h("div", { class: "task-top" },
+              h("button", { class: "check" + (done ? " on" : ""), role: "checkbox", "aria-checked": String(done), "aria-label": done ? "Mark not done" : "Mark done", onclick: () => moveTask(t, done ? "todo" : "done") }, done ? icon("check") : null),
+              h("div", { style: "min-width:0;flex:1;display:flex;flex-direction:column;gap:6px" }, h("div", { class: "t", text: str(t.title) }), chips.childNodes.length ? chips : null)),
+            h("div", { class: "foot" }, h("div", { class: "moves" },
+              h("button", { class: "mini", "aria-label": "Move to " + (TASK_COLS[ci - 1] || [0, ""])[1], disabled: ci === 0, onclick: () => moveTask(t, TASK_COLS[ci - 1][0]) }, icon("left")),
+              h("button", { class: "mini", "aria-label": "Move to " + (TASK_COLS[ci + 1] || [0, ""])[1], disabled: ci === TASK_COLS.length - 1, onclick: () => moveTask(t, TASK_COLS[ci + 1][0]) }, icon("right")))));
+          flagCard(card, taskAttn(t));
+          return card;
+        }),
+        h("button", { class: "add-row", onclick: () => editTask(null, k) }, icon("plus"), "New Task"));
+      dropZone(col, (data) => { const t = data.startsWith("task:") && S.tasks.find((x) => x.id === data.slice(5)); if (t && t.col !== k) moveTask(t, k); });
+      return col;
+    });
+    keepScroll(board, () => board.replaceChildren(...cols));
+  }
+  $("toggle-closed").addEventListener("click", () => { store.set("org.showClosed", store.get("org.showClosed") === "1" ? "0" : "1"); renderApps(); });
+  const clearBtn = $("clear-done");
+  let clearTimer = 0;
+  clearBtn.addEventListener("click", async () => {
+    const done = S.tasks.filter((t) => t.col === "done");
+    if (!done.length) return;
+    if (!clearBtn.dataset.armed) { clearBtn.dataset.armed = "1"; clearBtn.classList.add("destroy"); clearBtn.textContent = `Delete ${done.length} Done?`; clearTimer = setTimeout(resetClear, 4000); return; }
+    resetClear();
+    for (const t of done) await remove("tasks", t.id);
+  });
+  function resetClear() { clearTimeout(clearTimer); delete clearBtn.dataset.armed; clearBtn.classList.remove("destroy"); clearBtn.textContent = "Clear Done"; }
+
+  // ---------- week ----------
+  const timeOpts = [];
+  for (let m = H0 * 60; m <= H1 * 60; m += 30) { const t = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; timeOpts.push([t, t]); }
+  function editSlot(s, preset) {
+    const v = s ? { ...s, day: String(s.day), __edit: true } : preset;
+    const groups = [
+      [{ key: "title", label: "Title", placeholder: "Digital Systems lecture", stack: true }, { key: "where", label: "Location", placeholder: "Room 2.14", stack: true }],
+      [{ key: "kind", label: "Calendar", type: "select", options: SLOT_KINDS, def: "lecture" }, { key: "day", label: "Day", type: "select", options: DAYS.map((d, i) => [String(i), d]) }],
+      [{ key: "start", label: "Starts", type: "select", options: timeOpts.slice(0, -1) }, { key: "end", label: "Ends", type: "select", options: timeOpts.slice(1) }],
+    ];
+    const onSave = (o) => save("slots", s && s.id, { ...o, day: Number(o.day) });
+    onSave.validate = (o) => (!o.title ? "Give the block a title." : toMin(o.end) <= toMin(o.start) ? "The end time must be after the start." : null);
+    openSheet({ title: s ? "Event" : "New Event", groups, values: v, onSave, onDelete: s ? () => remove("slots", s.id) : null });
+  }
+  $("legend").replaceChildren(...SLOT_KINDS.map(([k, n]) => h("span", {}, h("i", { style: `--k:var(--k-${k})` }), n)));
+  const todayIdx = () => (new Date().getDay() + 6) % 7;
+  function renderWeek() {
+    const now = new Date(), ti = todayIdx();
+    const monday = new Date(now); monday.setHours(0, 0, 0, 0); monday.setDate(now.getDate() - ti);
+    const sunday = new Date(monday); sunday.setDate(monday.getDate() + 6);
+    const f = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    $("week-label").textContent = `${f(monday)} – ${f(sunday)}`;
+    const height = (H1 - H0) * 2 * PX_HALF;
+    const kids = [h("div", { class: "cal-corner" })];
+    DAYS.forEach((d, i) => { const dt = new Date(monday); dt.setDate(monday.getDate() + i); kids.push(h("div", { class: "cal-h" + (i === ti ? " today" : "") }, h("span", { text: d }), h("b", { text: String(dt.getDate()) }))); });
+    const hours = h("div", { class: "hours", style: `height:${height}px` });
+    for (let hr = H0 + 1; hr < H1; hr++) hours.append(h("span", { style: `top:${(hr - H0) * 2 * PX_HALF}px`, text: `${pad(hr)}:00` }));
+    kids.push(hours);
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    DAYS.forEach((_, di) => {
+      const col = h("div", { class: "day", style: `height:${height}px`, "aria-label": DAYS[di] });
+      col.addEventListener("click", (e) => {
+        if (e.target !== col) return;
+        const hr = Math.min(H1 - 1, H0 + Math.floor(e.offsetY / (PX_HALF * 2)));
+        editSlot(null, { day: String(di), start: `${pad(hr)}:00`, end: `${pad(hr + 1)}:00`, kind: "lecture" });
+      });
+      for (const s of S.slots.filter((s) => Number(s.day) === di)) {
+        const a = toMin(s.start), b = toMin(s.end);
+        if (a == null || b == null || b <= a) continue;
+        const top = ((Math.max(a, H0 * 60) - H0 * 60) / 30) * PX_HALF, bot = ((Math.min(b, H1 * 60) - H0 * 60) / 30) * PX_HALF;
+        const kind = SLOT_KINDS.some(([k]) => k === s.kind) ? s.kind : "other";
+        col.append(h("button", { type: "button", class: "ev", style: `--k:var(--k-${kind});top:${top + 1}px;height:${Math.max(bot - top - 2, 20)}px`, onclick: () => editSlot(s) },
+          h("b", { text: str(s.title) }), h("span", { text: `${str(s.start)}–${str(s.end)}${s.where ? " · " + str(s.where) : ""}` })));
+      }
+      if (di === ti && nowMin >= H0 * 60 && nowMin <= H1 * 60) col.append(h("div", { class: "now-line", style: `top:${((nowMin - H0 * 60) / 30) * PX_HALF}px` }));
+      kids.push(col);
+    });
+    $("tt").replaceChildren(...kids);
+  }
+
+  // ---------- routing ----------
+  const VIEWS = ["applications", "tasks", "week"];
+  const TITLES = { applications: "Applications", tasks: "Tasks", week: "Week" };
+  let view = "applications", scrolledCal = false;
+  function route() {
+    let v = location.hash.slice(1);
+    if (!VIEWS.includes(v)) v = store.get("org-view") || "applications";
+    if (!VIEWS.includes(v)) v = "applications";
+    view = v; store.set("org-view", v);
+    for (const name of VIEWS) $("v-" + name).hidden = name !== v;
+    document.querySelectorAll(".seg a").forEach((a) => { if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    $("seg-thumb").style.transform = `translateX(${VIEWS.indexOf(v) * 100}%)`;
+    $("view-title").textContent = TITLES[v];
+    $("add").setAttribute("aria-label", v === "applications" ? "New application" : v === "tasks" ? "New task" : "New event");
+    if (v === "week" && !scrolledCal) { scrolledCal = true; const c = $("cal"); requestAnimationFrame(() => { const day = c.querySelectorAll(".day")[todayIdx()]; if (day && c.scrollWidth > c.clientWidth) c.scrollLeft = day.offsetLeft - 56; }); }
+  }
+  function render() { renderApps(); renderTasks(); renderWeek(); updateBadges(); }
+
+  $("subtitle").textContent = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  $("add").append(icon("plus"));
+  $("add").addEventListener("click", () => {
+    if (view === "applications") editApp(null);
+    else if (view === "tasks") editTask(null);
+    else editSlot(null, { day: String(todayIdx()), start: "09:00", end: "10:00", kind: "lecture" });
+  });
+  window.addEventListener("hashchange", route);
+  setInterval(renderWeek, 60000);
+  route();
+  render();
+
+  (async () => {
+    db = window.OrgStore || null;
+    if (!db) { banner("Saving isn't available in this browser. Turn off private browsing, then reload."); S.loaded = { apps: true, tasks: true, slots: true }; render(); return; }
+    subscribe("apps"); subscribe("tasks"); subscribe("slots");
+  })();
+
+})();
+</script>
+</body>
+</html>
