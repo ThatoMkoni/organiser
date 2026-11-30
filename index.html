@@ -1007,7 +1007,7 @@ body { overflow-x: clip }
   // The "mail" function reads recruitment emails three times a day and leaves
   // what it found here. Each one is a suggested change to an application;
   // nothing changes until you tap Add.
-  const INVITES = ["test", "video", "phone", "ac", "final"];
+  const INVITES = ["started", "test", "video", "phone", "ac", "final"];
   const sameCo = (a, b) => str(a).toLowerCase().replace(/[^a-z0-9]/g, "") === str(b).toLowerCase().replace(/[^a-z0-9]/g, "");
   const mailApp = (m) => S.apps.find((a) => a.id === m.appId) || S.apps.find((a) => sameCo(a.company, m.company)) || null;
   // What Add would change, or null when the app already says it (or it's too late to matter).

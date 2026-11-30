@@ -6,19 +6,19 @@
 
 export type Mail = { id: string; thread?: string; from: string; name?: string; subject: string; date: string; body: string };
 export type App = { id: string; company: string; stage?: string; outcome?: string; updated?: string };
-export type Kind = "applied" | "test" | "video" | "phone" | "ac" | "final" | "offer" | "rejected" | "expired" | "done";
+export type Kind = "started" | "applied" | "test" | "video" | "phone" | "ac" | "final" | "offer" | "rejected" | "expired" | "done";
 export type MailEvent = {
   kind: Kind; label: string; company: string; appId: string | null;
   due: string; time: string; subject: string; from: string; date: string; link: string;
 };
 
 const LABEL: Record<Kind, string> = {
-  applied: "Application received", test: "Online assessment", video: "Video interview", phone: "Phone interview",
+  started: "Finish application", applied: "Application received", test: "Online assessment", video: "Video interview", phone: "Phone interview",
   ac: "Assessment centre", final: "Final interview", offer: "Offer", rejected: "Rejected", expired: "Expired", done: "Step submitted",
 };
 
 // Newsletters and careers sites that talk about applications but aren't one.
-const NOISE = /piling up|we've got you|newsletter|webinar|\btips\b|\bprep\b|draft reminder|development report|feedback report|job alert|new jobs|internships \+|free interview|events? (this|next) week|\breport\b|you would be a great fit|is hiring|follow us|incomplete application|feedback on your application/i;
+const NOISE = /piling up|we've got you|newsletter|webinar|\btips\b|\bprep\b|development report|feedback report|job alert|new jobs|internships \+|free interview|events? (this|next) week|\breport\b|you would be a great fit|is hiring|follow us|feedback on your application/i;
 // Applicant-tracking systems: the company is in the sender name or address, not the domain.
 const ATS = /myworkday|ambertrack|groupgti|icims|smartrecruiters|hirevue|pinpoint|networx|cappassessments|shl\.com|successfactors|greenhouse|lever\.co|oleeo|tal\.net|eightfold|avature|taleo|beamery|workablemail|teamtailor/i;
 
@@ -26,6 +26,8 @@ const REJECT = /regret to (inform|let you know|advise)|not (be )?(progress|proce
 const EXPIRED = /(we've|we have) (now )?closed your application|application (has been|was) (closed|withdrawn) as|invitation has expired|deadline (has )?passed and/i;
 const OFFER = /pleased to offer you|offer of employment|delighted to (make|offer) you (an|the) offer|conditional offer/i;
 const DONE = /thank you for (submitting|completing)|thanks for (submitting|completing)|submission (received|confirmed)|you('ve| have) (successfully )?(completed|submitted) (your|the)/i;
+// An application you started but haven't submitted (often with a closing date).
+const STARTED = /you (have )?started an application|application draft|draft application|incomplete application|complete and submit your application|(not yet|haven't( yet)?) (completed|submitted) your application/i;
 const APPLIED = /thank you for (your )?appl(ying|ication)|thanks for applying|application (received|submitted)|received your application|(delighted|pleased) you('ve| have) applied|starting an application|thank you for your interest in|taken into (careful )?consideration/i;
 const STAGES: [Kind, RegExp][] = [
   ["ac", /assessment cent(re|er)|assessment day|in-person assessment/i],
@@ -54,7 +56,7 @@ export function deadline(text: string, sent: Date, relative = true): { due: stri
   const sentIso = isoUK(sent);
   const t = text.replace(/\s+/g, " ");
   const explicit: string[] = [];
-  const near = /(by|before|until|deadline|closes?|expires?|no later than|due)[^.]{0,40}?/i;
+  const near = /(by|before|until|deadline|clos(es?|ing)|expires?|no later than|due)[^.]{0,40}?/i;
   for (const m of t.matchAll(/(\d{1,2})(?:st|nd|rd|th)? (?:of )?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,? ?(\d{4})?/gi)) {
     if (!near.test(t.slice(Math.max(0, m.index! - 50), m.index))) continue;
     const mo = MONTHS.indexOf(m[2].toLowerCase()) + 1, day = +m[1];
@@ -126,6 +128,7 @@ export function classify(m: Mail, apps: App[]): MailEvent | null {
   else if (EXPIRED.test(text)) kind = "expired";
   else if (OFFER.test(text)) kind = "offer";
   else if (DONE.test(subject)) kind = "done";
+  else if (STARTED.test(text)) kind = "started";
   else kind = STAGES.find(([, re]) => re.test(subject))?.[0] ?? null;
   if (!kind) { // a generic subject ("Your application", "Next steps"): look at the start of the email
     const start = (m.body || "").slice(0, 1200);
@@ -135,7 +138,8 @@ export function classify(m: Mail, apps: App[]): MailEvent | null {
   if (!kind) return null;
   const app = matchApp(m, apps);
   const sent = new Date(m.date);
-  const { due, time } = ["test", "video", "phone", "ac", "final"].includes(kind) ? deadline(m.body || "", sent, !/reminder|don't forget|still time/i.test(subject)) : { due: "", time: "" };
+  const { due, time } = kind === "started" ? deadline(m.body || "", sent, false)
+    : ["test", "video", "phone", "ac", "final"].includes(kind) ? deadline(m.body || "", sent, !/reminder|don't forget|still time/i.test(subject)) : { due: "", time: "" };
   return {
     kind, label: LABEL[kind], company: app ? app.company : guessCompany(m), appId: app ? app.id : null,
     due, time, subject: subject.slice(0, 200), from: m.from, date: sent.toISOString(),

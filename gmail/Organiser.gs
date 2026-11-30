@@ -73,7 +73,9 @@ function send_(query, resume) {
     });
     console.log(res.getResponseCode() + " " + res.getContentText());
   };
-  const ids = (Gmail.Users.Messages.list("me", { q: query, maxResults: 150 }).messages || []).map((m) => m.id).filter((id) => !seen.has(id));
+  const all = (Gmail.Users.Messages.list("me", { q: query, maxResults: 150 }).messages || []).map((m) => m.id);
+  let ids = all.filter((id) => !seen.has(id));
+  if (resume && all.length && !ids.length) { seen.clear(); ids = all; } // finished last time: start a fresh pass
   if (!ids.length) return post([]); // still tell the Organiser it checked, so Settings shows the time
   // Gmail allows only so many reads a minute: go steadily, back off when told
   // to, and send every 20 so a long run that stops part-way still saves its work.

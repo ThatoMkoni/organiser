@@ -63,7 +63,10 @@ Deno.serve(async (req) => {
   }
   const foundIds = new Set(found.map((f) => f.id));
   const gone = [...status].filter(([id, st]) => st === "new" && !foundIds.has(id)).map(([id]) => id);
-  if (gone.length) await admin.from("mail").delete().eq("user_id", userId).in("id", gone);
+  if (gone.length) {
+    const { error } = await admin.from("mail").delete().eq("user_id", userId).in("id", gone);
+    if (error) return json({ error: error.message }, 500);
+  }
   await admin.from("mail").upsert({ user_id: userId, id: "_status", data: { checked: new Date().toISOString(), scanned: messages.length } }, { onConflict: "user_id,id" });
   return json({ received: messages.length, found: found.length, added, updated: rows.length - added, removed: gone.length });
 });

@@ -15,7 +15,7 @@ end $$;
 -- You can read and update (apply/dismiss) your own rows; only the server adds them.
 grant select, update, delete on public.mail to authenticated;
 revoke all on public.mail from anon;
-grant select, insert, update on public.mail to service_role;
+grant select, insert, update, delete on public.mail to service_role;
 alter table public.mail enable row level security;
 drop policy if exists "own rows" on public.mail;
 create policy "own rows" on public.mail for all to authenticated

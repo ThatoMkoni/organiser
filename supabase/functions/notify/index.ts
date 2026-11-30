@@ -42,7 +42,7 @@ async function itemsFor(admin: SupabaseClient<any>, userId: string, tests: Item[
   const { data: mail } = await admin.from("mail").select("id, data").eq("user_id", userId);
   const nextOf = new Map((apps || []).map((r: { data: { company?: string; next?: string } }) => [String(r.data.company || "").toLowerCase(), r.data.next]));
   for (const { id, data: e } of mail || []) {
-    if (id === "_status" || e.status !== "new" || !["test", "video", "phone", "ac", "final"].includes(e.kind) || !/^\d{4}-\d\d-\d\d$/.test(e.due || "")) continue;
+    if (id === "_status" || e.status !== "new" || !["started", "test", "video", "phone", "ac", "final"].includes(e.kind) || !/^\d{4}-\d\d-\d\d$/.test(e.due || "")) continue;
     if (nextOf.get(String(e.company || "").toLowerCase()) === e.due) continue; // already on the application
     const n = daysBetween(today, e.due);
     if (n >= 0 && n <= SOON) items.push({ n, date: e.due, head: `${e.company} · ${e.label}${e.time ? " by " + e.time : ""} (from Gmail)` });
