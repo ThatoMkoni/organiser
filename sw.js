@@ -4,7 +4,7 @@
 // The pinned supabase-js library never changes, so it's cache-first.
 // Requests to the Supabase database are left alone (store.js keeps its own
 // offline copy of your data).
-const CACHE = "organiser-v2";
+const CACHE = "organiser-v3";
 const SHELL = ["./", "index.html", "store.js", "config.js", "manifest.webmanifest",
   "icons/icon.svg", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png"];
 const LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js";
