@@ -1133,13 +1133,19 @@ body { overflow-x: clip }
     weekOff = Math.round((mon - m0) / (7 * 86400000)); selDay = di;
     renderWeek(); location.hash = "week";
   }
+  const curSel = () => selDay ?? (weekOff === 0 ? todayIdx() : 0);
+  function stepDay(n) { // move the selected day by n days (crossing weeks as needed)
+    const s = curSel() + n;
+    weekOff += Math.floor(s / 7); selDay = ((s % 7) + 7) % 7;
+    renderWeek();
+  }
   function renderWeek() {
     const now = new Date(), ti = weekOff === 0 ? todayIdx() : -1;
     const monday = new Date(now); monday.setHours(0, 0, 0, 0); monday.setDate(now.getDate() - todayIdx() + weekOff * 7);
     const sunday = new Date(monday); sunday.setDate(monday.getDate() + 6);
     const f = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
     $("week-label").textContent = weekOff === 0 ? "This Week" : weekOff === 1 ? "Next Week" : weekOff === -1 ? "Last Week" : `${f(monday)} – ${f(sunday)}`;
-    const sel = selDay ?? (ti >= 0 ? ti : 0);
+    const sel = curSel();
     $("wk-today").hidden = weekOff === 0 && (selDay == null || selDay === ti);
     const dateOf = (i) => { const d = new Date(monday); d.setDate(monday.getDate() + i); return d; };
     const busy = (i) => { const k = isoOf(dateOf(i)); return S.uni.some((u) => isoOf(new Date(u.start)) === k) || S.slots.some((s) => Number(s.day) === i); };
@@ -1452,6 +1458,16 @@ body { overflow-x: clip }
       if (Math.hypot(dx, dy) < 10) return;
       sw.mode = Math.abs(dx) > Math.abs(dy) * 1.3 && !canScrollX(sw.target, dx) ? "swipe" : "none";
       if (sw.mode === "swipe") { sw.x = t.clientX; sw.cur = $("v-" + view); }
+      // Week on the phone: the day grid swipes between days, the strip between weeks.
+      const pane = sw.mode === "swipe" && view === "week" && phoneCal.matches && sw.target.closest("#cal, #wk-strip");
+      if (pane) Object.assign(sw, { mode: "day", pane, step: pane.id === "wk-strip" ? 7 : 1 });
+    }
+    if (sw.mode === "day") {
+      if (e.cancelable) e.preventDefault();
+      sw.d = t.clientX - sw.x;
+      sw.hist.push([e.timeStamp, t.clientX]); if (sw.hist.length > 5) sw.hist.shift();
+      if (!reduceMotion()) { sw.pane.style.transition = "none"; sw.pane.style.transform = `translateX(${sw.d}px)`; }
+      return;
     }
     if (sw.mode !== "swipe") return;
     if (e.cancelable) e.preventDefault();
@@ -1470,9 +1486,10 @@ body { overflow-x: clip }
   }, { passive: false });
   const endSwipe = () => {
     const g = sw; sw = null;
-    if (!g || g.mode !== "swipe") return;
+    if (!g || (g.mode !== "swipe" && g.mode !== "day")) return;
     const [[t0, x0]] = g.hist, [t1, x1] = g.hist[g.hist.length - 1];
     const v = (x1 - x0) / Math.max(1, t1 - t0); // px per ms
+    if (g.mode === "day") return endDaySwipe(g, v);
     const go = !!g.next && (Math.abs(g.d) > pageW() * 0.28 || (Math.abs(v) > 0.3 && Math.sign(v) === g.dir));
     const finish = () => {
       paging = false;
@@ -1491,24 +1508,53 @@ body { overflow-x: clip }
   };
   addEventListener("touchend", endSwipe);
   addEventListener("touchcancel", endSwipe);
+  // Release on the Week day grid: past a quarter of the screen (or flicked), the
+  // day slides out at your speed and the next one slides in from the other side.
+  function endDaySwipe(g, v) {
+    const el = g.pane, dir = Math.sign(g.d);
+    const go = dir !== 0 && (Math.abs(g.d) > pageW() * 0.25 || (Math.abs(v) > 0.3 && Math.sign(v) === dir));
+    const clear = () => { el.style.transition = ""; el.style.transform = ""; paging = false; };
+    if (reduceMotion()) { clear(); if (go) stepDay(-dir * g.step); return; }
+    const ms = Math.round(Math.min(320, Math.max(160, (go ? pageW() - Math.abs(g.d) : Math.abs(g.d)) / Math.max(Math.abs(v), 0.9))));
+    const ease = (t) => `transform ${t}ms cubic-bezier(.25, .9, .3, 1)`;
+    paging = true;
+    el.style.transition = ease(ms); el.style.transform = go ? `translateX(${dir * pageW()}px)` : "";
+    setTimeout(() => {
+      if (!go) return clear();
+      stepDay(-dir * g.step);
+      el.style.transition = "none"; el.style.transform = `translateX(${-dir * pageW()}px)`;
+      el.getBoundingClientRect(); // commit the start position before sliding in
+      el.style.transition = ease(260); el.style.transform = "";
+      setTimeout(clear, 290);
+    }, ms + 20);
+  }
 
-  // Phone: pull a sheet down by its handle or title bar to close it.
+  // Phone: pull a sheet down to close it, as on iPhone. The handle and title bar
+  // always pull; the content pulls once it is scrolled to the top (the sheet or its
+  // body, whichever scrolls), otherwise it scrolls.
   let pull = null;
   dlg.addEventListener("touchstart", (e) => {
     pull = null;
-    if (!matchMedia("(max-width: 640px)").matches || !e.target.closest(".grab, .sheet-h") || e.target.closest("button")) return;
-    pull = { y: e.touches[0].clientY, t: e.timeStamp, dy: 0 };
+    if (!matchMedia("(max-width: 640px)").matches || e.target.closest("input, textarea, select")) return;
+    const t = e.touches[0], body = e.target.closest(".sheet-body");
+    pull = { x: t.clientX, y: t.clientY, dy: 0, body, on: !body, hist: [[e.timeStamp, t.clientY]] };
   }, { passive: true });
   dlg.addEventListener("touchmove", (e) => {
     if (!pull) return;
-    const dy = e.touches[0].clientY - pull.y;
+    const t = e.touches[0], dy = t.clientY - pull.y;
+    if (!pull.on) { // decide on the first move, before the content starts scrolling
+      if (!(dy > 0 && dy >= Math.abs(t.clientX - pull.x) && pull.body.scrollTop <= 0 && dlg.scrollTop <= 0)) { pull = null; return; }
+      pull.on = true;
+    }
     pull.dy = dy; if (e.cancelable) e.preventDefault();
+    pull.hist.push([e.timeStamp, t.clientY]); if (pull.hist.length > 5) pull.hist.shift();
     dlg.style.transition = "none";
     dlg.style.transform = `translateY(${dy > 0 ? dy : rubber(dy, 300, 0.3)}px)`;
   }, { passive: false });
-  dlg.addEventListener("touchend", (e) => {
-    if (!pull) return;
-    const v = pull.dy / Math.max(1, e.timeStamp - pull.t), close = pull.dy > 110 || (pull.dy > 30 && v > 0.5);
+  dlg.addEventListener("touchend", () => {
+    if (!pull?.on) { pull = null; return; }
+    const [[t0, y0]] = pull.hist, [t1, y1] = pull.hist[pull.hist.length - 1];
+    const v = (y1 - y0) / Math.max(1, t1 - t0), close = pull.dy > 110 || (pull.dy > 30 && v > 0.5);
     pull = null;
     dlg.style.transition = ""; dlg.style.transform = "";
     if (close) closeSheet();
