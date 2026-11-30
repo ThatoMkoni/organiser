@@ -33,7 +33,19 @@ function sync() { send_("newer_than:2d " + QUERY); }
 function backfill() { send_("newer_than:21d " + QUERY); }
 
 // Decode a Gmail API body part (base64url) to text.
-function decode_(data) { return data ? Utilities.newBlob(Utilities.base64DecodeWebSafe(data)).getDataAsString() : ""; }
+// Apps Script's Gmail service usually returns the bytes already decoded (an
+// array); the raw API returns base64url text. Handle both, and never let one
+// odd email stop the run.
+function decode_(data) {
+  if (!data) return "";
+  try {
+    if (Array.isArray(data)) return Utilities.newBlob(data).getDataAsString("UTF-8");
+    const s = String(data).replace(/-/g, "+").replace(/_/g, "/");
+    return Utilities.newBlob(Utilities.base64Decode(s + "===".slice((s.length + 3) % 4))).getDataAsString("UTF-8");
+  } catch (e) {
+    return "";
+  }
+}
 // The plain-text body, or the HTML one with tags removed if there's no plain text.
 function bodyOf_(part) {
   let plain = "", html = "";
