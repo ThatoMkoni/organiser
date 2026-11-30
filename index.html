@@ -181,7 +181,7 @@ button:active:not(:disabled), .card:active { transform: scale(.97) }
 .add-row:hover { background: var(--fill) }
 
 /* Week */
-.cal { background: var(--surface); border-radius: var(--r-group); box-shadow: var(--shadow); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity }
+.cal { position: relative; background: var(--surface); border-radius: var(--r-group); box-shadow: var(--shadow); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline-start: 56px }
 .cal-grid { display: grid; grid-template-columns: 56px repeat(7, minmax(120px, 1fr)); min-width: 896px }
 .cal-h { position: sticky; top: 0; padding: 10px 6px 8px; text-align: center; border-bottom: .5px solid var(--sep); scroll-snap-align: start; background: var(--surface) }
 .cal-h span { display: block; font-size: 12px; font-weight: 600; color: var(--label-2); text-transform: uppercase; letter-spacing: .04em }
