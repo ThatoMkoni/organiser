@@ -22,6 +22,7 @@ const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.p
 // Plain-word dates: "Today", "Tomorrow", "Wed 2 Dec", "Overdue since Mon 30 Nov".
 const dayName = (iso: string) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const when = (n: number, iso: string) => (n < 0 ? `Overdue since ${dayName(iso)}` : n === 0 ? "Today" : n === 1 ? "Tomorrow" : dayName(iso));
+const due = (n: number, iso: string) => (n < 0 ? `Overdue since ${dayName(iso)}` : n === 0 ? "Due today" : n === 1 ? "Due tomorrow" : `Due ${dayName(iso)}`);
 
 // One thing that needs doing: n = days from today (negative = overdue).
 type Item = { n: number; date: string; head: string };
@@ -87,16 +88,16 @@ Deno.serve(async (req) => {
   for (const userId of userIds) {
     const items = await itemsFor(admin, userId, tests);
     if (!items.length && !test) continue; // nothing urgent: stay quiet
-    // Title: the most urgent thing. Body: the rest, soonest first.
+    // Like Reminders: the most urgent thing is the title, when it's due is the
+    // first line, then anything else coming up, soonest first.
     const [top, ...rest] = items;
-    const shown = rest.slice(0, 4);
+    const shown = rest.slice(0, 3);
     const payload = JSON.stringify({
-      title: top ? `${when(top.n, top.date)}: ${top.head}` : "Notifications are on",
+      title: top ? top.head : "Daily Reminders Are On",
       body: top
-        ? (rest.length
-          ? shown.map((i) => `${when(i.n, i.date)} – ${i.head}`).join("\n") + (rest.length > shown.length ? `\n+${rest.length - shown.length} more in Organiser` : "")
-          : `Nothing else due in the next ${SOON} days.`)
-        : `Nothing is due in the next ${SOON} days. You'll get a reminder each morning when something is.`,
+        ? [due(top.n, top.date), ...shown.map((i) => `${when(i.n, i.date)} · ${i.head}`),
+          ...(rest.length > shown.length ? [`${rest.length - shown.length} more in Organiser`] : [])].join("\n")
+        : `You'll get one each morning when something is due within ${SOON} days.`,
       url: "./",
     });
     const { data: subs } = await admin.from("push_subs").select("endpoint, sub").eq("user_id", userId);

@@ -33,8 +33,10 @@
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif;
   --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, "Segoe UI", Roboto, sans-serif;
   --r-group: 14px; --r-card: 12px;
+  --tabbar: rgba(249, 249, 251, .82); --sidebar: #ebebf0; --side-w: 264px;
+  color-scheme: light;
 }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+@media (prefers-color-scheme: dark) { :root {
   --bg: #000000; --surface: #1c1c1e; --fill: #2c2c2e; --fill-2: #3a3a3c; --sep: #38383a;
   --label: #ffffff; --label-2: #aeaeb2; --label-3: #8e8e93;
   --bar: rgba(22, 22, 24, .78); --bar-edge: rgba(255, 255, 255, .1);
@@ -47,21 +49,8 @@
   --today: #ff453a;
   --shadow: 0 0 0 1px rgba(255, 255, 255, .04);
   --sheet-shadow: 0 10px 40px rgba(0, 0, 0, .6);
+  --tabbar: rgba(22, 22, 24, .82); --sidebar: #161618;
   color-scheme: dark } }
-:root[data-theme="dark"] {
-  --bg: #000000; --surface: #1c1c1e; --fill: #2c2c2e; --fill-2: #3a3a3c; --sep: #38383a;
-  --label: #ffffff; --label-2: #aeaeb2; --label-3: #8e8e93;
-  --bar: rgba(22, 22, 24, .78); --bar-edge: rgba(255, 255, 255, .1);
-  --accent: #0071e3; --accent-text: #4ea1ff; --on-accent: #ffffff;
-  --red: #ff6961; --red-tint: rgba(255, 69, 58, .2);
-  --orange: #ffb340; --orange-tint: rgba(255, 159, 10, .2);
-  --green: #4cd964; --green-tint: rgba(48, 209, 88, .2);
-  --s0: #98989d; --s1: #7d7aff; --s2: #0a84ff; --s3: #64d2ff; --s4: #40c8e0; --s5: #bf5af2; --s6: #ff9f0a; --s7: #ff375f; --s8: #30d158;
-  --k-lecture: #0a84ff; --k-lab: #bf5af2; --k-study: #30d158; --k-work: #ff9f0a; --k-other: #98989d;
-  --today: #ff453a;
-  --shadow: 0 0 0 1px rgba(255, 255, 255, .04);
-  --sheet-shadow: 0 10px 40px rgba(0, 0, 0, .6);
-  color-scheme: dark }
 
 * { box-sizing: border-box }
 html { -webkit-text-size-adjust: 100% }
@@ -76,7 +65,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--bar);
   -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); box-shadow: 0 .5px 0 var(--bar-edge) }
 .bar-in, .page { max-width: 1320px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)) }
-.bar-in { padding-block: 14px 12px; display: grid; grid-template-columns: 1fr auto auto; align-items: end; gap: 10px 16px }
+.bar-in { padding-block: 14px 12px; display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 10px 16px }
 .title h1 { margin: 0; font: 700 34px/1.1 var(--font-display); letter-spacing: -.025em; text-wrap: balance }
 .title p { margin: 0 0 2px; color: var(--label-2); font-size: 13px; font-weight: 500; letter-spacing: 0 }
 .tools { display: flex; gap: 10px; align-items: center }
@@ -114,7 +103,6 @@ button:active:not(:disabled), .card:active { transform: scale(.97) }
 .row .main { min-width: 0 }
 .row .t { font-weight: 600; overflow-wrap: anywhere }
 .row .sub { color: var(--label-2); font-size: 13px; overflow-wrap: anywhere; letter-spacing: 0 }
-.group.urgent { box-shadow: var(--shadow), inset 3px 0 0 var(--red) }
 .empty-row { padding: 18px 16px; color: var(--label-2); font-size: 14px; letter-spacing: 0 }
 
 .datebox { width: 46px; text-align: center; border-radius: 10px; padding: 4px 0; background: var(--fill); line-height: 1.1 }
@@ -130,7 +118,7 @@ button:active:not(:disabled), .card:active { transform: scale(.97) }
 .pill.bad { background: var(--red-tint); color: var(--red) }
 
 /* Smart tiles */
-.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px }
 .tile { background: var(--surface); border-radius: var(--r-group); box-shadow: var(--shadow); padding: 12px 14px; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 8px 10px; align-items: center }
 .tile .dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 16px }
 .tile b { justify-self: end; font: 700 26px/1 var(--font-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums }
@@ -167,7 +155,7 @@ button.tile[aria-pressed="true"] > span:last-child { color: var(--accent-text) }
 .card.ghost { position: fixed; z-index: 60; margin: 0; pointer-events: none; scale: 1.04; rotate: 1.5deg; box-shadow: 0 14px 34px rgba(0, 0, 0, .24); animation: lift .18s ease-out }
 @keyframes lift { from { scale: 1; rotate: 0deg; box-shadow: var(--shadow) } }
 /* Needs attention: due within 3 days (orange) or today/overdue (red) */
-.card.attn { --attn: var(--red); background: color-mix(in srgb, var(--attn) 8%, var(--surface)); box-shadow: var(--shadow), inset 3px 0 0 var(--attn) }
+.card.attn { --attn: var(--red); background: color-mix(in srgb, var(--attn) 7%, var(--surface)) }
 .card.attn.soon { --attn: var(--orange) }
 .flag { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--attn) }
 .flag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor }
@@ -176,8 +164,7 @@ button.tile[aria-pressed="true"] > span:last-child { color: var(--accent-text) }
 .seg a .badge { min-width: 16px; line-height: 16px; margin-left: 5px; vertical-align: 1px }
 .row.hot .t { color: var(--red) }
 .card.done .t { color: var(--label-3); text-decoration: line-through }
-.card[data-cat] { box-shadow: var(--shadow), inset 3px 0 0 var(--c) }
-.pill.cat { background: color-mix(in srgb, var(--c) 16%, transparent); color: color-mix(in srgb, var(--c) 75%, var(--label)) }
+.pill.cat::before, .dot-c { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; display: inline-block }
 .card.auto .t::after { content: " ↗"; color: var(--label-3); font-weight: 500 }
 #task-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--c) }
 .progress { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; flex: 1; max-width: 120px }
@@ -214,6 +201,89 @@ button.tile[aria-pressed="true"] > span:last-child { color: var(--accent-text) }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--k) }
 .hint { color: var(--label-2); font-size: 13px; margin: 0; padding-inline: 4px; letter-spacing: 0 }
 
+
+/* Navigation: tab bar on phones, sidebar on wider screens (iOS / iPadOS pattern) */
+.acts { display: flex; gap: 10px; align-items: center }
+.round.quiet { background: var(--fill-2); color: var(--accent-text) }
+.tabs { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr);
+  padding: 6px max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  background: var(--tabbar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); box-shadow: 0 -.5px 0 var(--bar-edge) }
+.tabs .brand { display: none }
+.tabs a { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0 2px; min-height: 48px; justify-content: center;
+  color: var(--label-3); text-decoration: none; font-size: 10.5px; font-weight: 600; letter-spacing: .01em; -webkit-tap-highlight-color: transparent }
+.tabs a .ico { width: 25px; height: 25px; stroke-width: 1.8 }
+.tabs a[aria-current="page"] { color: var(--accent-text) }
+.tabs a[aria-current="page"] .ico { stroke-width: 2.2 }
+.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width: 17px; padding: 0 5px; border-radius: 9px; background: var(--red); color: #fff;
+  font-size: 11px; font-weight: 700; line-height: 17px; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--tabbar) }
+.tabs .count { display: none }
+body { padding-bottom: calc(64px + env(safe-area-inset-bottom)) !important }
+
+@media (min-width: 900px) {
+  body { padding-bottom: 0 !important; padding-left: var(--side-w) !important }
+  .tabs { top: 0; right: auto; width: var(--side-w); grid-template-columns: 1fr; align-content: start; gap: 2px; padding: 22px 12px; background: var(--sidebar);
+    box-shadow: .5px 0 0 var(--sep); -webkit-backdrop-filter: none; backdrop-filter: none }
+  .tabs .brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 18px; font: 700 17px/1 var(--font-display); letter-spacing: -.01em; color: var(--label) }
+  .tabs .brand img { width: 28px; height: 28px; border-radius: 7px }
+  .tabs a { flex-direction: row; justify-content: flex-start; gap: 10px; min-height: 36px; padding: 6px 10px; border-radius: 8px; font-size: 15px; font-weight: 500; color: var(--label); letter-spacing: -.01em }
+  .tabs a .ico { width: 20px; height: 20px; color: var(--accent-text); stroke-width: 2 }
+  .tabs a:hover { background: color-mix(in srgb, var(--label) 6%, transparent) }
+  .tabs a[aria-current="page"] { background: var(--accent); color: var(--on-accent) }
+  .tabs a[aria-current="page"] .ico { color: var(--on-accent) }
+  .tabs .badge { display: none }
+  .tabs .count { display: block; margin-left: auto; font-size: 13px; font-weight: 600; color: var(--label-2); font-variant-numeric: tabular-nums }
+  .tabs .count.hot { color: var(--red) }
+  .tabs a[aria-current="page"] .count { color: var(--on-accent) }
+}
+
+/* Today */
+.smart { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px }
+.smart button { font: inherit; color: inherit; text-align: start; border: 0; cursor: pointer; background: var(--surface); border-radius: var(--r-group); box-shadow: var(--shadow);
+  padding: 11px 12px 10px 12px; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 8px 8px; align-items: center; min-height: 86px }
+.smart .dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--c) }
+.smart .dot .ico { width: 17px; height: 17px; stroke-width: 2.2 }
+.smart b { justify-self: end; font: 700 28px/1 var(--font-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums }
+.smart span:last-child { grid-column: 1 / -1; color: var(--label-2); font-size: 15px; font-weight: 600; letter-spacing: -.01em }
+.agenda-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 4px; margin: 0 }
+.agenda-h h2 { margin: 0; font: 700 20px/1.2 var(--font-display); letter-spacing: -.02em; color: var(--hc, var(--label)) }
+.agenda-h span { color: var(--label-2); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums }
+.item { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: start; padding: 11px 16px 11px 14px; position: relative; min-height: 52px; cursor: pointer }
+.item + .item::before { content: ""; position: absolute; top: 0; right: 0; left: 50px; height: .5px; background: var(--sep) }
+.item:hover { background: color-mix(in srgb, var(--label) 3%, transparent) }
+.item .check { margin-top: 1px; position: relative }
+.item .check::after { content: ""; position: absolute; inset: -10px }
+.item .glyph { width: 24px; height: 24px; display: grid; place-items: center; color: var(--c); margin-top: 1px }
+.item .glyph .ico { width: 20px; height: 20px }
+.item .t { font-size: 16px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; letter-spacing: -.012em }
+.item .sub { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; margin-top: 2px; color: var(--label-2); font-size: 13.5px; letter-spacing: -.005em }
+.item .sub .ell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.item .sub:has(.ell) { flex-wrap: nowrap }
+.item .when { font-size: 13.5px; font-weight: 500; color: var(--label-2); white-space: nowrap; font-variant-numeric: tabular-nums; margin-top: 2px }
+.item .when.late { color: var(--red) } .item .when.soon { color: var(--orange) }
+.classes .item { grid-template-columns: 54px 4px 1fr; gap: 10px; cursor: default; align-items: stretch }
+.classes .item + .item::before { left: 14px }
+.classes .item:hover { background: none }
+.classes .time { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.35; padding-top: 1px }
+.classes .time span { display: block; color: var(--label-2); font-weight: 500 }
+.classes .bar-c { border-radius: 2px; background: var(--c) }
+.classes .item.past { opacity: .5 }
+.classes .item.test .t { color: var(--red); font-weight: 600 }
+.today-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 26px; align-items: start }
+.today-col { display: flex; flex-direction: column; gap: 22px; min-width: 0 }
+.calm { padding: 22px 16px; text-align: center; color: var(--label-2); font-size: 15px }
+.calm b { display: block; color: var(--label); font-size: 17px; font-weight: 600; margin-bottom: 2px }
+
+/* Settings (iOS grouped list) */
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; min-height: 48px; position: relative; font-size: 16px; width: 100%; border: 0; background: none; text-align: left; cursor: pointer }
+.set-row + .set-row::before { content: ""; position: absolute; top: 0; right: 0; left: 16px; height: .5px; background: var(--sep) }
+.set-row.blue { color: var(--accent-text) } .set-row.red { color: var(--red); justify-content: center }
+.set-row:disabled { opacity: .45; cursor: default }
+.set-note { margin: 6px 16px 0; color: var(--label-2); font-size: 13px; line-height: 1.35 }
+.switch { appearance: none; -webkit-appearance: none; width: 51px; height: 31px; border-radius: 16px; background: var(--fill-2); position: relative; cursor: pointer; flex: none; margin: 0; transition: background-color .2s }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, .15), 0 1px 1px rgba(0, 0, 0, .16); transition: transform .25s cubic-bezier(.3, .9, .3, 1.15) }
+.switch:checked { background: #34c759 } .switch:checked::after { transform: translateX(20px) }
+.switch:disabled { opacity: .5 }
+
 /* Sheet */
 dialog { border: 0; padding: 0; background: var(--bg); color: var(--label); border-radius: 16px; width: min(560px, calc(100vw - 32px)); max-height: min(86vh, 820px); box-shadow: var(--sheet-shadow);
   opacity: 0; transform: translateY(12px) scale(.97); transition: opacity .22s ease-out, transform .32s cubic-bezier(.2, .9, .25, 1), overlay .32s allow-discrete, display .32s allow-discrete }
@@ -248,17 +318,15 @@ dialog.in::backdrop { background: rgba(0, 0, 0, .32) }
 .err { color: var(--red); font-size: 14px; margin: 0 4px; font-weight: 500 }
 .sheet-foot { display: flex; justify-content: center }
 
+@media (max-width: 1100px) { .today-grid { grid-template-columns: 1fr } }
 @media (max-width: 900px) {
   .overview { grid-template-columns: 1fr }
-  .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)) }
 }
 @media (max-width: 640px) {
-  .bar-in { grid-template-columns: 1fr auto; padding-block: 10px 10px }
+  .bar-in { grid-template-columns: 1fr auto; padding-block: 8px 10px }
   .title h1 { font-size: 30px }
-  .tools { grid-column: 1 / -1; grid-row: 2 } .tools .seg { flex: 1 }
-  .seg a { padding-inline: 4px; white-space: nowrap }
-  .bar-in > .round { grid-column: 2; grid-row: 1; align-self: center }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .smart { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
   .board { scroll-snap-type: x mandatory; gap: 12px }
   .col { flex-basis: calc(100% - 28px) }
   dialog { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 14px 14px 0 0; max-height: 92vh; transform: translateY(100%); padding-bottom: env(safe-area-inset-bottom, 0px) }
@@ -285,31 +353,38 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
 <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </head>
 <body>
+<nav class="tabs" aria-label="Sections">
+  <div class="brand"><img src="icons/icon-192.png" alt="">Organiser</div>
+  <a href="#today" data-view="today" data-icon="today">Today</a>
+  <a href="#applications" data-view="applications" data-icon="apps">Applications</a>
+  <a href="#tasks" data-view="tasks" data-icon="tasks">Tasks</a>
+  <a href="#week" data-view="week" data-icon="week">Week</a>
+</nav>
 <header class="bar">
   <div class="bar-in">
-    <div class="title"><p id="subtitle"></p><h1 id="view-title">Applications</h1></div>
-    <div class="tools">
-      <nav class="seg" aria-label="Sections"><span class="thumb" id="seg-thumb"></span>
-        <a href="#applications" data-view="applications">Applications</a><a href="#tasks" data-view="tasks">Tasks</a><a href="#week" data-view="week">Week</a>
-      </nav>
+    <div class="title"><p id="subtitle"></p><h1 id="view-title">Today</h1></div>
+    <div class="acts">
+      <button class="round quiet" id="settings" aria-label="Settings"></button>
+      <button class="round" id="add" aria-label="Add"></button>
     </div>
-    <button class="round" id="add" aria-label="Add"></button>
   </div>
 </header>
 
 <div class="page">
   <div class="banner" id="banner" hidden></div>
 
-  <section id="v-applications" class="view section" style="gap:30px">
-    <div class="overview">
-      <div class="section">
-        <div class="section-h"><h2>Needs Doing</h2><span class="aside" id="urgent-count">Overdue and next 14 days</span></div>
-        <div class="group" id="upnext"></div>
-      </div>
-      <div class="section">
-        <div class="section-h"><h2>Summary</h2><span class="aside" id="reply-rate"></span></div>
-        <div class="tiles" id="tiles" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
-      </div>
+  <section id="v-today" class="view section" style="gap:26px">
+    <div class="smart" id="smart"></div>
+    <div class="today-grid">
+      <div class="today-col" id="agenda"></div>
+      <div class="today-col" id="classes"></div>
+    </div>
+  </section>
+
+  <section id="v-applications" class="view section" style="gap:30px" hidden>
+    <div class="section">
+      <div class="section-h"><h2>Summary</h2><span class="aside" id="reply-rate"></span></div>
+      <div class="tiles" id="tiles"></div>
     </div>
     <div class="section">
       <div class="section-h"><h2 id="pipeline-h">Pipeline</h2><button class="btn plain" id="clear-filter" hidden>Show Open</button></div>
@@ -328,12 +403,6 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
     <div class="cal" id="cal"><div class="cal-grid" id="tt"></div></div>
     <p class="hint">Click an empty time to add a block. Blocks repeat every week.</p>
   </section>
-  <div class="hint" id="push-row" style="text-align:center;margin-top:28px" hidden>
-      <p id="push-msg" style="margin:0 0 6px"></p>
-      <button class="btn plain" type="button" id="push-on" hidden>Turn On Notifications</button>
-      <button class="btn plain" type="button" id="push-test" hidden>Send Test Notification</button>
-    </div>
-    <p class="hint" style="text-align:center;margin-top:12px"><button class="btn plain" type="button" onclick="window.OrgStore && OrgStore.signOut && OrgStore.signOut()">Sign Out</button></p>
 </div>
 
 <dialog id="dlg" aria-labelledby="dlg-title"><form id="dlg-form" method="dialog"></form></dialog>
@@ -376,6 +445,12 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
     star: "M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z",
     x: "M7 7l10 10M17 7L7 17",
     arrow: "M5 12h14M13 6l6 6-6 6",
+    today: "M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM4 10h16M8 4v4M16 4v4",
+    apps: "M4 8h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM9 8V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M4 13h16",
+    tasks: "M10 6h10M10 12h10M10 18h10M4 6l1.2 1.2L7.5 5M4 12l1.2 1.2 2.3-2.2M4 18l1.2 1.2 2.3-2.2",
+    week: "M4 5h16v14H4zM4 10h16M9.3 5v14M14.7 5v14",
+    gear: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1",
+    clock: "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z",
   };
   function icon(name) {
     const NS = "http://www.w3.org/2000/svg";
@@ -431,12 +506,17 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
     const n = flags.length; if (!n) return null;
     return h("span", { class: "alert" + (flags.some((f) => f.lvl === "late") ? "" : " soon"), title: `${n} need${n === 1 ? "s" : ""} attention`, text: String(n) });
   }
+  // Red badge (phone tab bar) = needs attention now; count (sidebar) = how many.
   function updateBadges() {
-    const counts = { applications: S.apps.filter(appAttn).length, tasks: S.tasks.filter(taskAttn).length };
-    document.querySelectorAll(".seg a[data-view]").forEach((a) => {
-      a.querySelector(".badge")?.remove();
-      const n = counts[a.dataset.view];
-      if (n) a.append(h("span", { class: "badge", "aria-label": `${n} need attention`, text: String(n) }));
+    const ag = agendaItems();
+    const urgent = { today: ag.filter((i) => i.n <= 0).length, applications: S.apps.filter(appAttn).length, tasks: S.tasks.filter(taskAttn).length, week: 0 };
+    const total = { today: ag.filter((i) => i.n <= 0).length, applications: S.apps.filter((a) => out(a) === "active").length, tasks: S.tasks.filter((t) => t.col !== "done").length, week: classesToday().length };
+    document.querySelectorAll(".tabs a[data-view]").forEach((a) => {
+      const v = a.dataset.view, u = urgent[v], t = total[v];
+      a.querySelector(".badge").hidden = !u; a.querySelector(".badge").textContent = u ? String(u) : "";
+      a.querySelector(".count").textContent = t ? String(t) : "";
+      a.querySelector(".count").classList.toggle("hot", !!u && v !== "applications");
+      a.setAttribute("aria-label", a.dataset.label + (u ? `, ${u} need attention` : ""));
     });
   }
   const toMin = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(str(t)); return m ? +m[1] * 60 + +m[2] : null; };
@@ -718,26 +798,6 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
   function renderApps() {
     const apps = S.apps;
     const loading = db && !S.loaded.apps;
-    // Up Next
-    const items = [];
-    for (const a of apps) if (out(a) === "active" && isIso(a.next)) items.push({ d: a.next, t: str(a.company), s: str(a.nextNote) || STAGES[STAGE_I[a.stage] ?? 0].n, open: () => editApp(a) });
-    for (const u of S.uni) if (u.kind === "test") { const d = isoOf(new Date(u.start)); if (d >= isoToday()) items.push({ d, t: "Test: " + str(u.title), s: "University · " + new Date(u.start).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) + (u.where ? " · " + str(u.where) : ""), open: () => { location.hash = "week"; } }); }
-    for (const t of S.tasks) if (t.col !== "done" && isIso(t.due)) items.push({ d: t.due, t: str(t.title), s: t.tag ? "Task · " + str(t.tag) : "Task", open: () => editTask(t) });
-    const soon = items.filter((i) => daysUntil(i.d) <= 14).sort((a, b) => a.d.localeCompare(b.d)).slice(0, 8);
-    const urgentN = soon.filter((i) => daysUntil(i.d) <= 3).length;
-    $("urgent-count").textContent = urgentN ? `${urgentN} due within 3 days` : "Overdue and next 14 days";
-    $("urgent-count").style.color = urgentN ? "var(--red)" : "";
-    $("upnext").replaceChildren(...(soon.length ? soon.map((i) => {
-      const n = daysUntil(i.d), d = parseIso(i.d);
-      const row = h("div", { class: "row" + (n <= 0 ? " hot" : ""), role: "button", tabindex: "0", style: "cursor:pointer" },
-        h("div", { class: "datebox " + (n === 0 ? "now" : urgency(n)) }, h("span", { text: d.toLocaleDateString("en-GB", { weekday: "short" }) }), h("b", { text: String(d.getDate()) })),
-        h("div", { class: "main" }, h("div", { class: "t", text: i.t }), h("div", { class: "sub", text: i.s })),
-        h("span", { class: "pill " + urgency(n), text: relDays(n) }));
-      row.addEventListener("click", i.open);
-      row.addEventListener("keydown", (e) => { if (e.key === "Enter") i.open(); });
-      return row;
-    }) : [h("div", { class: "empty-row", text: loading ? "Loading…" : "Nothing due in the next two weeks. Add a Next Date to an application or a due date to a task." })]));
-    $("upnext").classList.toggle("urgent", urgentN > 0);
 
     // Tiles
     const submitted = apps.filter((a) => (STAGE_I[a.stage] ?? 0) >= STAGE_I.submitted);
@@ -924,60 +984,154 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
     $("tt").replaceChildren(...kids);
   }
 
-  // ---------- notifications ----------
-  async function setupPush() {
-    const p = db.push; if (!p) return;
-    const row = $("push-row"), msg = $("push-msg"), on = $("push-on"), test = $("push-test");
+
+  // ---------- today ----------
+  // Everything with a date on one list: tasks, application steps, uni tests.
+  function agendaItems() {
+    const items = [];
+    for (const t of S.tasks) if (t.col !== "done" && isIso(t.due)) {
+      const [, cn, cc] = catOf(t);
+      items.push({ n: daysUntil(t.due), d: t.due, title: str(t.title), sub: [...new Set([cn, str(t.tag)])].filter(Boolean).join(" · "), c: cc, open: () => editTask(t), done: () => moveTask(t, "done") });
+    }
+    for (const a of S.apps) if (out(a) === "active" && isIso(a.next))
+      items.push({ n: daysUntil(a.next), d: a.next, title: `${str(a.company)}: ${str(a.nextNote) || STAGES[STAGE_I[a.stage] ?? 0].n}`, sub: [...new Set(["Applications", str(a.role)])].filter(Boolean).join(" · "), c: CATS[0][2], open: () => editApp(a), done: () => finishAppStep(a) });
+    for (const u of S.uni) if (u.kind === "test") {
+      const d = isoOf(new Date(u.start)), n = daysUntil(d);
+      if (n >= 0) items.push({ n, d, test: true, time: hm(u.start), title: `${str(u.title)} test`, sub: ["University", hm(u.start), str(u.where)].filter(Boolean).join(" · "), c: "var(--red)", open: () => { location.hash = "week"; } });
+    }
+    return items.filter((i) => i.n <= 7).sort((a, b) => a.d.localeCompare(b.d) || str(a.time).localeCompare(str(b.time)));
+  }
+  const hm = (iso) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  // Today's classes: the live timetable plus your own weekly blocks.
+  function classesToday() {
+    const today = isoToday(), list = [];
+    for (const u of S.uni) if (isoOf(new Date(u.start)) === today)
+      list.push({ s: hm(u.start), e: hm(u.end), title: str(u.title), where: str(u.where), test: u.kind === "test", c: u.kind === "test" ? "var(--red)" : u.kind === "lab" ? "var(--k-lab)" : "var(--k-lecture)" });
+    for (const b of S.slots) if (+b.day === todayIdx())
+      list.push({ s: str(b.start), e: str(b.end), title: str(b.title), where: str(b.where), c: `var(--k-${SLOT_KINDS.some(([k]) => k === b.kind) ? b.kind : "other"})`, slot: b });
+    return list.sort((a, b) => a.s.localeCompare(b.s));
+  }
+  function agendaRow(i) {
+    const row = h("div", { class: "item", role: "button", tabindex: "0", "aria-label": i.title });
+    const lead = i.done
+      ? h("button", { class: "check", role: "checkbox", "aria-checked": "false", "aria-label": "Mark done", style: `border-color:${i.c}`, onclick: (e) => { e.stopPropagation(); e.currentTarget.classList.add("on"); e.currentTarget.style.background = i.c; e.currentTarget.append(icon("check")); setTimeout(i.done, 220); } })
+      : h("span", { class: "glyph", style: `--c:${i.c}` }, icon("flag"));
+    const when = i.n < 0 ? relDays(i.n) : i.n <= 1 ? (i.time || "") : fmtDate(i.d);
+    row.append(lead,
+      h("div", { style: "min-width:0" }, h("div", { class: "t", text: i.title }), i.sub ? h("div", { class: "sub" }, h("span", { class: "dot-c", style: `--c:${i.c}` }), h("span", { class: "ell", text: i.sub })) : null),
+      when ? h("span", { class: "when" + (i.n < 0 ? " late" : ""), text: when }) : h("span"));
+    row.addEventListener("click", i.open);
+    row.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === row) i.open(); });
+    return row;
+  }
+  function renderToday() {
+    const items = agendaItems(), classes = classesToday();
+    const loading = db && !(S.loaded.tasks && S.loaded.apps);
+    const late = items.filter((i) => i.n < 0), now = items.filter((i) => i.n === 0), tmw = items.filter((i) => i.n === 1), wk = items.filter((i) => i.n > 1);
+    const tiles = [
+      ["Today", "today", "var(--red)", late.length + now.length, () => $("agenda").scrollIntoView({ behavior: "smooth", block: "start" })],
+      ["Next 3 Days", "clock", "var(--orange)", items.filter((i) => i.n >= 1 && i.n <= 3).length, () => $("agenda").scrollIntoView({ behavior: "smooth", block: "start" })],
+      ["Classes", "week", "var(--k-lecture)", classes.length, () => { location.hash = "week"; }],
+      ["Applications", "apps", "var(--green)", S.apps.filter((a) => out(a) === "active").length, () => { location.hash = "applications"; }],
+    ];
+    $("smart").replaceChildren(...tiles.map(([n, ic, c, v, go]) => h("button", { type: "button", style: `--c:${c}`, onclick: go },
+      h("span", { class: "dot" }, icon(ic)), h("b", { text: loading ? "–" : String(v) }), h("span", { text: n }))));
+
+    const sec = (title, list, hc) => list.length ? h("div", { class: "section", style: "gap:8px" },
+      h("div", { class: "agenda-h", style: hc ? `--hc:${hc}` : null }, h("h2", { text: title }), h("span", { text: String(list.length) })),
+      h("div", { class: "group" }, list.map(agendaRow))) : null;
+    const groups = [sec("Overdue", late, "var(--red)"), sec("Today", now), sec("Tomorrow", tmw), sec("Next 7 Days", wk)].filter(Boolean);
+    $("agenda").replaceChildren(...(groups.length ? groups : [h("div", { class: "group calm" },
+      loading ? "Loading…" : [h("b", { text: "You're all caught up" }), "Nothing is due in the next 7 days."])]));
+
+    const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+    $("classes").replaceChildren(h("div", { class: "section", style: "gap:8px" },
+      h("div", { class: "agenda-h" }, h("h2", { text: "Classes Today" }), h("span", { text: classes.length ? String(classes.length) : "" })),
+      h("div", { class: "group classes" }, classes.length ? classes.map((c) => {
+        const row = h("div", { class: "item" + (toMin(c.e) != null && toMin(c.e) < nowMin ? " past" : "") + (c.test ? " test" : "") },
+          h("div", { class: "time" }, c.s, h("span", { text: c.e })), h("i", { class: "bar-c", style: `--c:${c.c}` }),
+          h("div", { style: "min-width:0" }, h("div", { class: "t", text: c.test ? c.title + " test" : c.title }), c.where ? h("div", { class: "sub", text: c.where }) : null));
+        if (c.slot) { row.style.cursor = "pointer"; row.addEventListener("click", () => editSlot(c.slot)); }
+        return row;
+      }) : h("div", { class: "calm", text: S.uni.length || S.slots.length ? "No classes today." : "Loading timetable…" }))));
+  }
+
+  // ---------- settings ----------
+  async function openSettings() {
+    const p = db && db.push;
+    form.replaceChildren();
+    const note = h("p", { class: "set-note" });
+    const sw = h("input", { type: "checkbox", class: "switch", role: "switch", id: "push-sw", "aria-describedby": "push-note" });
+    note.id = "push-note";
+    const test = h("button", { type: "button", class: "set-row blue", text: "Send Test Notification" });
     const show = async () => {
-      const st = await p.state();
-      row.hidden = false;
-      on.hidden = st !== "off"; test.hidden = st !== "on";
-      msg.textContent = st === "on" ? "Daily reminders are on: each morning, if anything is overdue or due within 3 days."
-        : st === "denied" ? "Notifications are blocked. Allow them for Organiser in Settings, then reload."
-        : st === "unsupported" ? (/iPhone|iPad/.test(navigator.userAgent) ? "For reminders on iPhone: Share → Add to Home Screen, then open Organiser from there." : "This browser can't show reminders.")
+      const st = p ? await p.state() : "unsupported";
+      sw.checked = st === "on"; sw.disabled = st === "unsupported" || st === "denied"; test.disabled = st !== "on";
+      note.textContent = st === "on" ? "Each morning at 7:30, if anything is overdue or due within 3 days."
+        : st === "denied" ? "Notifications are blocked. Allow them for Organiser in your device's Settings, then reopen the app."
+        : st === "unsupported" ? (/iPhone|iPad/.test(navigator.userAgent) ? "To get reminders on iPhone, tap Share, then Add to Home Screen, and open Organiser from there." : "This browser can't show notifications.")
         : "Get a reminder each morning when something is overdue or due within 3 days.";
     };
-    on.addEventListener("click", async () => {
-      on.disabled = true;
-      try { await p.enable(); } catch { msg.textContent = "Couldn't turn on notifications. Try again."; }
-      on.disabled = false; show();
+    sw.addEventListener("change", async () => {
+      sw.disabled = true;
+      try { if (sw.checked) await p.enable(); else await p.disable(); }
+      catch { note.textContent = "That didn't work. Check your connection and try again."; }
+      await show();
     });
     test.addEventListener("click", async () => {
       test.disabled = true;
-      try { const r = await p.test(); msg.textContent = r && r.sent ? "Sent. It should arrive in a few seconds." : "Nothing was sent" + (r && r.errors && r.errors.length ? ": " + r.errors[0] : ". Turn notifications off and on again."); }
-      catch { msg.textContent = "Couldn't send a test. Check your connection."; }
+      try { const r = await p.test(); note.textContent = r && r.sent ? "Sent. It should arrive in a few seconds." : "Nothing was sent. Turn notifications off and on again."; }
+      catch { note.textContent = "Couldn't send a test. Check your connection."; }
       test.disabled = false;
     });
+    const out = h("button", { type: "button", class: "set-row red", text: "Sign Out", onclick: () => db && db.signOut && db.signOut() });
+    form.onsubmit = (e) => { e.preventDefault(); closeSheet(); };
+    form.append(
+      h("div", { class: "grab" }),
+      h("div", { class: "sheet-h" }, h("span"), h("h2", { id: "dlg-title", text: "Settings" }), h("button", { type: "submit", class: "btn plain r", style: "font-weight:700", text: "Done" })),
+      h("div", { class: "sheet-body" },
+        h("div", {}, h("div", { class: "group" }, h("label", { class: "set-row", for: "push-sw" }, "Daily Reminders", sw), test), note),
+        h("div", {}, h("div", { class: "group" }, out), h("p", { class: "set-note", text: "Light and dark appearance follow your device." }))));
+    dlg.showModal();
+    requestAnimationFrame(() => requestAnimationFrame(() => dlg.classList.add("in")));
     show();
   }
 
   // ---------- routing ----------
-  const VIEWS = ["applications", "tasks", "week"];
-  const TITLES = { applications: "Applications", tasks: "Tasks", week: "Week" };
-  let view = "applications", scrolledCal = false;
+  const VIEWS = ["today", "applications", "tasks", "week"];
+  const TITLES = { today: "Today", applications: "Applications", tasks: "Tasks", week: "Week" };
+  let view = "today", scrolledCal = false;
+  // Opening the app (no #section in the address) always lands on Today.
   function route() {
     let v = location.hash.slice(1);
-    if (!VIEWS.includes(v)) v = store.get("org-view") || "applications";
-    if (!VIEWS.includes(v)) v = "applications";
-    view = v; store.set("org-view", v);
+    if (!VIEWS.includes(v)) v = "today";
+    if (v !== view) scrollTo(0, 0);
+    if (dlg.open) closeSheet();
+    view = v;
     for (const name of VIEWS) $("v-" + name).hidden = name !== v;
-    document.querySelectorAll(".seg a").forEach((a) => { if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
-    $("seg-thumb").style.transform = `translateX(${VIEWS.indexOf(v) * 100}%)`;
+    document.querySelectorAll(".tabs a").forEach((a) => { if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     $("view-title").textContent = TITLES[v];
-    $("add").setAttribute("aria-label", v === "applications" ? "New application" : v === "tasks" ? "New task" : "New event");
+    document.title = v === "today" ? "Organiser" : TITLES[v] + " – Organiser";
+    $("add").setAttribute("aria-label", v === "applications" ? "New application" : v === "week" ? "New event" : "New task");
     if (v === "week" && !scrolledCal) { scrolledCal = true; const c = $("cal"); requestAnimationFrame(() => { const day = c.querySelectorAll(".day")[todayIdx()]; if (day && c.scrollWidth > c.clientWidth) c.scrollLeft = day.offsetLeft - 56; }); }
   }
-  function render() { renderApps(); renderTasks(); renderWeek(); updateBadges(); }
+  function render() { renderToday(); renderApps(); renderTasks(); renderWeek(); updateBadges(); }
 
   $("subtitle").textContent = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
   $("add").append(icon("plus"));
+  $("settings").append(icon("gear"));
+  $("settings").addEventListener("click", openSettings);
+  document.querySelectorAll(".tabs a[data-view]").forEach((a) => {
+    a.dataset.label = a.textContent.trim();
+    a.replaceChildren(icon(a.dataset.icon), h("span", { text: a.dataset.label }), h("span", { class: "badge", hidden: true }), h("span", { class: "count" }));
+  });
   $("add").addEventListener("click", () => {
     if (view === "applications") editApp(null);
-    else if (view === "tasks") editTask(null);
-    else editSlot(null, { day: String(todayIdx()), start: "09:00", end: "10:00", kind: "lecture" });
+    else if (view === "week") editSlot(null, { day: String(todayIdx()), start: "09:00", end: "10:00", kind: "lecture" });
+    else editTask(null);
   });
   window.addEventListener("hashchange", route);
-  setInterval(renderWeek, 60000);
+  setInterval(() => { renderWeek(); renderToday(); }, 60000);
   route();
   render();
 
@@ -986,7 +1140,6 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
     if (!db) { banner("Saving isn't available right now. Reload the page to try again."); S.loaded = { apps: true, tasks: true, slots: true }; render(); return; }
     await db.ready; // signed in; the loading timers start only after this
     subscribe("apps"); subscribe("tasks"); subscribe("slots");
-    setupPush();
     const loadUni = async () => { if (db.timetable) { S.uni = await db.timetable(); render(); } };
     loadUni();
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") loadUni(); });

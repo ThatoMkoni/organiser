@@ -199,6 +199,16 @@
       if (error) throw writeError(error);
       return "on";
     },
+    async disable() { // forget this device on the server, then unsubscribe
+      const reg = await navigator.serviceWorker.getRegistration();
+      const sub = reg && (await reg.pushManager.getSubscription());
+      if (!sub) return "off";
+      const user = await userReady;
+      const { error } = await sb.from("push_subs").delete().eq("user_id", user.id).eq("endpoint", sub.endpoint);
+      if (error) throw writeError(error);
+      await sub.unsubscribe();
+      return "off";
+    },
     async test() {
       const { data, error } = await sb.functions.invoke("notify");
       if (error) throw error;
