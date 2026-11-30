@@ -176,6 +176,10 @@ button.tile[aria-pressed="true"] > span:last-child { color: var(--accent-text) }
 .seg a .badge { min-width: 16px; line-height: 16px; margin-left: 5px; vertical-align: 1px }
 .row.hot .t { color: var(--red) }
 .card.done .t { color: var(--label-3); text-decoration: line-through }
+.card[data-cat] { box-shadow: var(--shadow), inset 3px 0 0 var(--c) }
+.pill.cat { background: color-mix(in srgb, var(--c) 16%, transparent); color: color-mix(in srgb, var(--c) 75%, var(--label)) }
+.card.auto .t::after { content: " ↗"; color: var(--label-3); font-weight: 500 }
+#task-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--c) }
 .progress { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; flex: 1; max-width: 120px }
 .progress i { height: 4px; border-radius: 2px; background: var(--fill-2) }
 .ext { color: var(--accent-text); font-size: 13px; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 3px }
@@ -315,6 +319,7 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
 
   <section id="v-tasks" class="view section" hidden>
     <div class="section-h"><h2>Board</h2><button class="btn plain" id="clear-done">Clear Done</button></div>
+    <div class="legend" id="task-legend" style="margin:-4px 0 12px"></div>
     <div class="board" id="task-board"></div>
   </section>
 
@@ -323,7 +328,12 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
     <div class="cal" id="cal"><div class="cal-grid" id="tt"></div></div>
     <p class="hint">Click an empty time to add a block. Blocks repeat every week.</p>
   </section>
-  <p class="hint" style="text-align:center;margin-top:28px"><button class="btn plain" type="button" onclick="window.OrgStore && OrgStore.signOut && OrgStore.signOut()">Sign Out</button></p>
+  <div class="hint" id="push-row" style="text-align:center;margin-top:28px" hidden>
+      <p id="push-msg" style="margin:0 0 6px"></p>
+      <button class="btn plain" type="button" id="push-on" hidden>Turn On Notifications</button>
+      <button class="btn plain" type="button" id="push-test" hidden>Send Test Notification</button>
+    </div>
+    <p class="hint" style="text-align:center;margin-top:12px"><button class="btn plain" type="button" onclick="window.OrgStore && OrgStore.signOut && OrgStore.signOut()">Sign Out</button></p>
 </div>
 
 <dialog id="dlg" aria-labelledby="dlg-title"><form id="dlg-form" method="dialog"></form></dialog>
@@ -347,6 +357,9 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
   const KINDS = [["placement", "Placement"], ["internship", "Internship"], ["graduate", "Graduate Scheme"], ["job", "Job"], ["other", "Other"]];
   const TASK_COLS = [["backlog", "Backlog"], ["todo", "To Do"], ["doing", "Doing"], ["done", "Done"]];
   const TASK_SW = { backlog: "var(--s0)", todo: "var(--s2)", doing: "var(--s6)", done: "var(--s8)" };
+  // Task categories, colour-coded on the board.
+  const CATS = [["applications", "Applications", "var(--k-lecture)"], ["university", "University", "var(--k-lab)"], ["fyp", "FYP", "var(--k-study)"], ["personal", "Personal", "var(--k-work)"], ["other", "Other", "var(--k-other)"]];
+  const catOf = (t) => CATS.find(([k]) => k === t.cat) || (/appl|job|grad/i.test(str(t.tag)) ? CATS[0] : /fyp|project/i.test(str(t.tag)) ? CATS[2] : /uni|lab|lecture|ee\d|module/i.test(str(t.tag)) ? CATS[1] : CATS[4]);
   const SLOT_KINDS = [["lecture", "Lecture"], ["lab", "Lab"], ["study", "Study"], ["work", "Work"], ["other", "Other"]];
   const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const H0 = 8, H1 = 22, PX_HALF = 24;
@@ -769,7 +782,8 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
     const v = t ? { ...t, __edit: true } : { col: col || "todo" };
     const groups = [
       [{ key: "title", label: "Title", placeholder: "Finish FPGA lab report", stack: true }],
-      [{ key: "col", label: "List", type: "select", options: TASK_COLS, def: "todo" }, { key: "due", label: "Due", type: "date" }, { key: "tag", label: "Tag", placeholder: "EE4-DSP" }],
+      [{ key: "cat", label: "Category", type: "select", options: CATS.map(([k, n]) => [k, n]), def: t ? catOf(t)[0] : "other" }, { key: "col", label: "List", type: "select", options: TASK_COLS, def: "todo" }],
+      [{ key: "due", label: "Due", type: "date" }, { key: "tag", label: "Tag", placeholder: "EE4-DSP" }],
       [{ key: "notes", label: "Notes", type: "textarea", stack: true }],
     ];
     const onSave = (o) => save("tasks", t && t.id, { ...o, created: (t && t.created) || isoToday() });
@@ -777,21 +791,53 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
     openSheet({ title: t ? "Task" : "New Task", groups, values: v, onSave, onDelete: t ? () => remove("tasks", t.id) : null });
   }
   function moveTask(t, k) { const { id, ...rest } = t; return save("tasks", id, { ...rest, col: k }); }
+  // Steps that live elsewhere, shown in To Do so everything due is on one
+  // board: application next steps (tap to open the application, tick to mark
+  // the step done) and upcoming university tests (tap to see the week).
+  function autoTasks() {
+    const out2 = [];
+    for (const a of S.apps) if (out(a) === "active" && isIso(a.next))
+      out2.push({ auto: "app", app: a, col: "todo", cat: "applications", due: a.next, title: `${str(a.company)}: ${str(a.nextNote) || STAGES[STAGE_I[a.stage] ?? 0].n}`, tag: "Application" });
+    const soon = isoOf(new Date(Date.now() + 21 * 86400000));
+    for (const u of S.uni) { const d = isoOf(new Date(u.start)); if (u.kind === "test" && d >= isoToday() && d <= soon)
+      out2.push({ auto: "uni", col: "todo", cat: "university", due: d, title: `Test: ${str(u.title)}`, tag: new Date(u.start).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) + (u.where ? " · " + str(u.where) : "") }); }
+    return out2;
+  }
+  async function finishAppStep(a) {
+    const { id, ...rest } = a;
+    await save("apps", id, { ...rest, next: "", nextNote: "", notes: [str(a.notes), `${fmtDate(a.next) || a.next}: ${str(a.nextNote) || "next step"} done.`].filter(Boolean).join("\n"), updated: isoToday() });
+  }
   function renderTasks() {
     const board = $("task-board");
+    $("task-legend").replaceChildren(...CATS.map(([, n, c]) => h("span", {}, h("i", { style: `--c:${c}` }), n)));
+    const auto = autoTasks();
     const cols = TASK_COLS.map(([k, n], ci) => {
-      const inCol = S.tasks.filter((t) => (t.col || "todo") === k).sort((a, b) => str(a.due || "9999").localeCompare(str(b.due || "9999")));
+      const inCol = S.tasks.concat(k === "todo" ? auto : []).filter((t) => (t.col || "todo") === k).sort((a, b) => str(a.due || "9999").localeCompare(str(b.due || "9999")));
       const col = h("div", { class: "col", style: "flex-basis:280px" },
         h("div", { class: "col-h" }, h("span", { class: "sw", style: `background:${TASK_SW[k]}` }), n, colAlert(inCol.map(taskAttn).filter(Boolean)), h("span", { class: "n", text: String(inCol.length) })),
         inCol.map((t) => {
           const done = k === "done";
+          const [ck, cn, cc] = catOf(t);
+          if (t.auto) { // linked card: no drag, no list moves
+            const card = h("div", { class: "card auto", tabindex: "0", role: "button", "data-cat": ck, style: `--c:${cc}`, "aria-label": t.title });
+            const open = () => (t.auto === "app" ? editApp(t.app) : (location.hash = "week"));
+            card.addEventListener("click", (e) => { if (!e.target.closest("button")) open(); });
+            card.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === card) open(); });
+            card.append(h("div", { class: "task-top" },
+              t.auto === "app" ? h("button", { class: "check", role: "checkbox", "aria-checked": "false", "aria-label": "Mark this step done", onclick: () => finishAppStep(t.app) }) : null,
+              h("div", { style: "min-width:0;flex:1;display:flex;flex-direction:column;gap:6px" }, h("div", { class: "t", text: t.title }),
+                h("div", { class: "chips" }, duePill(t.due), h("span", { class: "pill cat", style: `--c:${cc}`, text: cn }), t.tag ? h("span", { class: "pill", text: t.tag }) : null))));
+            flagCard(card, taskAttn(t));
+            return card;
+          }
           const card = cardShell(str(t.title), () => editTask(t), "task:" + t.id);
+          card.dataset.cat = ck; card.style.setProperty("--c", cc);
           if (done) card.classList.add("done");
-          const chips = h("div", { class: "chips" }, !done ? duePill(t.due) : null, t.tag ? h("span", { class: "pill", text: str(t.tag) }) : null);
+          const chips = h("div", { class: "chips" }, !done ? duePill(t.due) : null, h("span", { class: "pill cat", style: `--c:${cc}`, text: cn }), t.tag ? h("span", { class: "pill", text: str(t.tag) }) : null);
           card.append(
             h("div", { class: "task-top" },
               h("button", { class: "check" + (done ? " on" : ""), role: "checkbox", "aria-checked": String(done), "aria-label": done ? "Mark not done" : "Mark done", onclick: () => moveTask(t, done ? "todo" : "done") }, done ? icon("check") : null),
-              h("div", { style: "min-width:0;flex:1;display:flex;flex-direction:column;gap:6px" }, h("div", { class: "t", text: str(t.title) }), chips.childNodes.length ? chips : null)),
+              h("div", { style: "min-width:0;flex:1;display:flex;flex-direction:column;gap:6px" }, h("div", { class: "t", text: str(t.title) }), chips)),
             h("div", { class: "foot" }, h("div", { class: "moves" },
               h("button", { class: "mini", "aria-label": "Move to " + (TASK_COLS[ci - 1] || [0, ""])[1], disabled: ci === 0, onclick: () => moveTask(t, TASK_COLS[ci - 1][0]) }, icon("left")),
               h("button", { class: "mini", "aria-label": "Move to " + (TASK_COLS[ci + 1] || [0, ""])[1], disabled: ci === TASK_COLS.length - 1, onclick: () => moveTask(t, TASK_COLS[ci + 1][0]) }, icon("right")))));
@@ -878,6 +924,33 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
     $("tt").replaceChildren(...kids);
   }
 
+  // ---------- notifications ----------
+  async function setupPush() {
+    const p = db.push; if (!p) return;
+    const row = $("push-row"), msg = $("push-msg"), on = $("push-on"), test = $("push-test");
+    const show = async () => {
+      const st = await p.state();
+      row.hidden = false;
+      on.hidden = st !== "off"; test.hidden = st !== "on";
+      msg.textContent = st === "on" ? "Daily reminders are on: each morning, if anything is overdue or due within 3 days."
+        : st === "denied" ? "Notifications are blocked. Allow them for Organiser in Settings, then reload."
+        : st === "unsupported" ? (/iPhone|iPad/.test(navigator.userAgent) ? "For reminders on iPhone: Share → Add to Home Screen, then open Organiser from there." : "This browser can't show reminders.")
+        : "Get a reminder each morning when something is overdue or due within 3 days.";
+    };
+    on.addEventListener("click", async () => {
+      on.disabled = true;
+      try { await p.enable(); } catch { msg.textContent = "Couldn't turn on notifications. Try again."; }
+      on.disabled = false; show();
+    });
+    test.addEventListener("click", async () => {
+      test.disabled = true;
+      try { const r = await p.test(); msg.textContent = r && r.sent ? "Sent. It should arrive in a few seconds." : "Nothing was sent. Turn notifications off and on again."; }
+      catch { msg.textContent = "Couldn't send a test. Check your connection."; }
+      test.disabled = false;
+    });
+    show();
+  }
+
   // ---------- routing ----------
   const VIEWS = ["applications", "tasks", "week"];
   const TITLES = { applications: "Applications", tasks: "Tasks", week: "Week" };
@@ -913,6 +986,7 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
     if (!db) { banner("Saving isn't available right now. Reload the page to try again."); S.loaded = { apps: true, tasks: true, slots: true }; render(); return; }
     await db.ready; // signed in; the loading timers start only after this
     subscribe("apps"); subscribe("tasks"); subscribe("slots");
+    setupPush();
     const loadUni = async () => { if (db.timetable) { S.uni = await db.timetable(); render(); } };
     loadUni();
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") loadUni(); });

@@ -174,8 +174,41 @@
     try { return JSON.parse(localStorage.getItem(key)) || []; } catch { return []; }
   }
 
+  // Phone notifications (Web Push). iPhone only allows them in the
+  // home-screen app, not in a Safari tab.
+  const b64ToBytes = (b64) => {
+    const s = atob((b64 + "=".repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
+    return Uint8Array.from(s, (c) => c.charCodeAt(0));
+  };
+  const push = {
+    supported: () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window,
+    async state() {
+      if (!push.supported()) return "unsupported";
+      if (Notification.permission === "denied") return "denied";
+      const reg = await navigator.serviceWorker.getRegistration();
+      return reg && (await reg.pushManager.getSubscription()) ? "on" : "off";
+    },
+    async enable() { // call straight from a tap
+      const user = await userReady;
+      if ((await Notification.requestPermission()) !== "granted") return "denied";
+      const reg = await navigator.serviceWorker.ready;
+      const sub = (await reg.pushManager.getSubscription()) ||
+        (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(window.ORG_CONFIG.vapidPublicKey) }));
+      const j = sub.toJSON();
+      const { error } = await sb.from("push_subs").upsert({ user_id: user.id, endpoint: j.endpoint, sub: j }, { onConflict: "user_id,endpoint" });
+      if (error) throw writeError(error);
+      return "on";
+    },
+    async test() {
+      const { data, error } = await sb.functions.invoke("notify");
+      if (error) throw error;
+      return data;
+    },
+  };
+
   window.OrgStore = {
     ready: userReady,
+    push,
     timetable,
     signOut: () => {
       Object.keys(localStorage).filter((k) => k.startsWith("org:")).forEach((k) => localStorage.removeItem(k));
