@@ -157,8 +157,26 @@
     return e;
   }
 
+  // University timetable, fetched by the "timetable" Supabase function (the
+  // browser can't read the feed directly). Saved on the device for offline.
+  async function timetable() {
+    await userReady;
+    const key = localKey("timetable");
+    if (!offlineUser) {
+      try {
+        const { data, error } = await sb.functions.invoke("timetable");
+        if (!error && data && Array.isArray(data.events)) {
+          try { localStorage.setItem(key, JSON.stringify(data.events)); } catch {}
+          return data.events;
+        }
+      } catch {}
+    }
+    try { return JSON.parse(localStorage.getItem(key)) || []; } catch { return []; }
+  }
+
   window.OrgStore = {
     ready: userReady,
+    timetable,
     signOut: () => {
       Object.keys(localStorage).filter((k) => k.startsWith("org:")).forEach((k) => localStorage.removeItem(k));
       return sb.auth.signOut();

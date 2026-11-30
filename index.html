@@ -156,6 +156,7 @@ button.tile[aria-pressed="true"] > span:last-child { color: var(--accent-text) }
 .card:hover { box-shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 8px 22px rgba(0, 0, 0, .08) }
 .card .t { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; line-height: 1.25 }
 .card .sub { color: var(--label-2); font-size: 13px; overflow-wrap: anywhere; letter-spacing: 0; margin-top: 1px }
+.card .meta { color: var(--label-2); font-size: 12px; font-weight: 600; overflow-wrap: anywhere; letter-spacing: 0; margin-top: 3px; font-variant-numeric: tabular-nums }
 .card .chips { display: flex; flex-wrap: wrap; gap: 5px }
 .card .chips .pill { white-space: normal; max-width: 100% }
 .card .foot { display: flex; align-items: center; gap: 6px }
@@ -200,6 +201,8 @@ button.tile[aria-pressed="true"] > span:last-child { color: var(--accent-text) }
 .ev { position: absolute; left: 3px; right: 4px; border-radius: 6px; padding: 4px 7px; overflow: hidden; cursor: pointer; border: 0; text-align: left; font-size: 12px; line-height: 1.25; letter-spacing: 0;
   background: color-mix(in srgb, var(--k) 18%, var(--surface)); color: color-mix(in srgb, var(--k) 70%, var(--label)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 35%, transparent) }
 .ev b { display: block; font-weight: 600; overflow-wrap: anywhere }
+.ev.uni { cursor: default; border-left: 3px solid var(--k) }
+.ev.test { box-shadow: 0 0 0 2px var(--red) }
 .ev span { opacity: .9 }
 .now-line { position: absolute; left: -4px; right: 0; height: 2px; background: var(--today); z-index: 1; pointer-events: none }
 .now-line::before { content: ""; position: absolute; left: -1px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--today) }
@@ -429,7 +432,7 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
   const stageColor = (i) => `var(--s${Math.max(0, Math.min(8, i))})`;
 
   // ---------- state + db ----------
-  const S = { apps: [], tasks: [], slots: [], loaded: { apps: false, tasks: false, slots: false } };
+  const S = { apps: [], tasks: [], slots: [], uni: [], loaded: { apps: false, tasks: false, slots: false } };
   let db = null;
   function banner(msg) { const b = $("banner"); b.textContent = msg || ""; b.hidden = !msg; }
 
@@ -532,8 +535,9 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
     const groups = [
       [{ key: "company", label: "Company", placeholder: "Arm" }, { key: "role", label: "Role", placeholder: "Hardware Engineering Intern" }, { key: "kind", label: "Type", type: "select", options: KINDS, def: "placement" }],
       [{ key: "stage", label: "Stage", type: "select", options: STAGES.map((s) => [s.k, s.n]), def: "submitted" }, { key: "outcome", label: "Status", type: "select", options: OUTCOMES, def: "active" }, { key: "applied", label: "Applied", type: "date" }],
+      [{ key: "location", label: "Location", placeholder: "Cambridge" }, { key: "salary", label: "Salary", placeholder: "£32,000" }],
       [{ key: "next", label: "Next Date", type: "date" }, { key: "nextNote", label: "What's Due", placeholder: "HireVue deadline" }],
-      [{ key: "link", label: "Link", type: "url", placeholder: "https://", stack: true }, { key: "notes", label: "Notes", type: "textarea", stack: true }],
+      [{ key: "portal", label: "Portal", type: "url", placeholder: "https:// (where you log in to apply)", stack: true }, { key: "link", label: "Email", type: "url", placeholder: "https://", stack: true }, { key: "notes", label: "Notes", type: "textarea", stack: true }],
     ];
     const extra = hist.length ? h("div", {}, h("p", { class: "group-label", text: "History" }),
       h("ul", { class: "history form-group" }, hist.slice().reverse().map((e) => h("li", {}, h("span", { text: labelFor(e) }), h("span", { text: fmtDate(e.date) || str(e.date) }))))) : null;
@@ -548,7 +552,7 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
       if (o.stage === "offer" && o.outcome === "active") o.outcome = "offer";
       return save("apps", app && app.id, { ...o, history, updated: now });
     };
-    onSave.validate = (o) => (!o.company ? "Add the company name." : o.link && !safeUrl(o.link) ? "Links need to start with https://" : null);
+    onSave.validate = (o) => (!o.company ? "Add the company name." : (o.link && !safeUrl(o.link)) || (o.portal && !safeUrl(o.portal)) ? "Links need to start with https://" : null);
     openSheet({ title: app ? "Application" : "New Application", groups, values: v, extra, onSave, onDelete: app ? () => remove("apps", app.id) : null });
   }
   function labelFor(e) {
@@ -658,12 +662,15 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
     if (!closed && app.next) { const p = duePill(app.next); if (p) { if (app.nextNote) p.textContent = str(app.nextNote) + " · " + p.textContent; chips.append(p); } }
     if (kind) chips.append(h("span", { class: "pill", text: kind[1] }));
     const prog = h("div", { class: "progress", "aria-hidden": "true" }, STAGES.slice(1).map((_, i) => h("i", { style: i < si ? `background:${closed ? "var(--label-3)" : stageColor(si)}` : "" })));
-    const link = safeUrl(app.link);
+    // Open goes to the company's portal (where you act); the email is secondary.
+    const portal = safeUrl(app.portal), email = safeUrl(app.link);
+    const meta = [str(app.location), str(app.salary)].filter(Boolean).join(" · ");
     card.append(
-      h("div", {}, h("div", { class: "t", text: str(app.company) }), app.role ? h("div", { class: "sub", text: str(app.role) }) : null),
+      h("div", {}, h("div", { class: "t", text: str(app.company) }), app.role ? h("div", { class: "sub", text: str(app.role) }) : null, meta ? h("div", { class: "meta", text: meta }) : null),
       chips.childNodes.length ? chips : null,
       h("div", { class: "foot" }, prog, h("div", { class: "moves" },
-        link ? h("a", { href: link, target: "_blank", rel: "noopener", class: "ext", "aria-label": "Open job page" }, "Open", icon("out")) : null,
+        portal && email ? h("a", { href: email, target: "_blank", rel: "noopener", class: "ext", "aria-label": "Open the email" }, "Email") : null,
+        portal || email ? h("a", { href: portal || email, target: "_blank", rel: "noopener", class: "ext", "aria-label": portal ? "Open the application portal" : "Open the email" }, "Open", icon("out")) : null,
         closed ? null : h("button", { class: "mini", "aria-label": "Move back a stage", disabled: si === 0, onclick: () => moveApp(app, -1) }, icon("left")),
         closed ? null : h("button", { class: "mini", "aria-label": "Move to next stage", disabled: si === STAGES.length - 1, onclick: () => moveApp(app, 1) }, icon("right")))),
     );
@@ -701,6 +708,7 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
     // Up Next
     const items = [];
     for (const a of apps) if (out(a) === "active" && isIso(a.next)) items.push({ d: a.next, t: str(a.company), s: str(a.nextNote) || STAGES[STAGE_I[a.stage] ?? 0].n, open: () => editApp(a) });
+    for (const u of S.uni) if (u.kind === "test") { const d = isoOf(new Date(u.start)); if (d >= isoToday()) items.push({ d, t: "Test: " + str(u.title), s: "University · " + new Date(u.start).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) + (u.where ? " · " + str(u.where) : ""), open: () => { location.hash = "week"; } }); }
     for (const t of S.tasks) if (t.col !== "done" && isIso(t.due)) items.push({ d: t.due, t: str(t.title), s: t.tag ? "Task · " + str(t.tag) : "Task", open: () => editTask(t) });
     const soon = items.filter((i) => daysUntil(i.d) <= 14).sort((a, b) => a.d.localeCompare(b.d)).slice(0, 8);
     const urgentN = soon.filter((i) => daysUntil(i.d) <= 3).length;
@@ -844,6 +852,18 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
         const hr = Math.min(H1 - 1, H0 + Math.floor(e.offsetY / (PX_HALF * 2)));
         editSlot(null, { day: String(di), start: `${pad(hr)}:00`, end: `${pad(hr + 1)}:00`, kind: "lecture" });
       });
+      const dayStart = new Date(monday); dayStart.setDate(monday.getDate() + di);
+      const dayKey = isoOf(dayStart);
+      for (const u of S.uni) {
+        const a0 = new Date(u.start), b0 = new Date(u.end);
+        if (isoOf(a0) !== dayKey) continue;
+        const a = a0.getHours() * 60 + a0.getMinutes(), b = b0.getHours() * 60 + b0.getMinutes();
+        if (b <= a) continue;
+        const top = ((Math.max(a, H0 * 60) - H0 * 60) / 30) * PX_HALF, bot = ((Math.min(b, H1 * 60) - H0 * 60) / 30) * PX_HALF;
+        const hm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        col.append(h("div", { class: "ev uni" + (u.kind === "test" ? " test" : ""), style: `--k:var(${u.kind === "test" ? "--red" : u.kind === "lab" ? "--k-lab" : "--k-lecture"});top:${top + 1}px;height:${Math.max(bot - top - 2, 20)}px`, title: [u.title, u.type, u.where].filter(Boolean).join("\n") },
+          h("b", { text: (u.kind === "test" ? "Test: " : "") + str(u.title) }), h("span", { text: `${hm(a0)}–${hm(b0)}${u.where ? " · " + str(u.where) : ""}` })));
+      }
       for (const s of S.slots.filter((s) => Number(s.day) === di)) {
         const a = toMin(s.start), b = toMin(s.end);
         if (a == null || b == null || b <= a) continue;
@@ -893,6 +913,9 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
     if (!db) { banner("Saving isn't available right now. Reload the page to try again."); S.loaded = { apps: true, tasks: true, slots: true }; render(); return; }
     await db.ready; // signed in; the loading timers start only after this
     subscribe("apps"); subscribe("tasks"); subscribe("slots");
+    const loadUni = async () => { if (db.timetable) { S.uni = await db.timetable(); render(); } };
+    loadUni();
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") loadUni(); });
   })();
 
 })();
