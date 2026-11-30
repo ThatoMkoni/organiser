@@ -137,6 +137,8 @@ button.tile[aria-pressed="true"] > span:last-child { color: var(--accent-text) }
 .col.drop { background: color-mix(in srgb, var(--s2) 12%, transparent) }
 .col-h { display: flex; align-items: center; gap: 8px; padding: 2px 0; font-weight: 700; font-size: 15px }
 .col-h .sw { width: 10px; height: 10px; border-radius: 50%; flex: none }
+.col-h .fold { display: none; font-size: 15px; padding: 0 0 0 10px; margin-right: 0 }
+@media (max-width: 640px) { .col-h .fold { display: inline } }
 .col-h .n { margin-left: auto; color: var(--label-2); font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums }
 .col-empty { border: 1.5px dashed var(--sep); border-radius: var(--r-card); padding: 14px; color: var(--label-3); font-size: 13px; text-align: center; letter-spacing: 0 }
 .col-empty.wide { text-align: left; color: var(--label-2) }
@@ -158,8 +160,6 @@ button.tile[aria-pressed="true"] > span:last-child { color: var(--accent-text) }
 /* Needs attention: due within 3 days (orange) or today/overdue (red) */
 .card.attn { --attn: var(--red); background: color-mix(in srgb, var(--attn) 7%, var(--surface)) }
 .card.attn.soon { --attn: var(--orange) }
-.flag { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--attn) }
-.flag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor }
 .col-h .alert, .seg a .badge { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--red); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; letter-spacing: 0; font-variant-numeric: tabular-nums }
 .col-h .alert.soon { background: var(--orange-tint); color: var(--orange) }
 .seg a .badge { min-width: 16px; line-height: 16px; margin-left: 5px; vertical-align: 1px }
@@ -331,6 +331,15 @@ dialog.in::backdrop { background: rgba(0, 0, 0, .32) }
   .board { scroll-snap-type: x mandatory; gap: 12px }
   .col { flex-basis: calc(100% - 28px) }
   .col:only-child { flex-basis: 100% } /* one list (e.g. Closed): no need to peek at a next column */
+
+  /* Tasks on a phone: stacked sections like Reminders, not a sideways board */
+  #task-legend { display: none }
+  #task-board { flex-direction: column; overflow: visible; scroll-snap-type: none; margin-inline: 0; padding: 0; gap: 26px }
+  #task-board .col { flex-basis: auto !important; padding: 0 }
+  #task-board .col[data-col="todo"] { order: 1 } #task-board .col[data-col="doing"] { order: 2 }
+  #task-board .col[data-col="backlog"] { order: 3 } #task-board .col[data-col="done"] { order: 4 }
+  #task-board .col.folded > :not(.col-h) { display: none }
+  #task-board .add-row { padding-inline: 0 }
   dialog { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 14px 14px 0 0; max-height: 92vh; transform: translateY(100%); padding-bottom: env(safe-area-inset-bottom, 0px) }
   dialog.in { transform: none }
   .grab { display: block; width: 36px; height: 5px; border-radius: 3px; background: var(--fill-2); margin: 6px auto 0 }
@@ -504,7 +513,7 @@ body { overflow-x: clip }
   }
   const appAttn = (a) => (a.outcome || "active") === "active" ? attn(a.next) : null;
   const taskAttn = (t) => t.col !== "done" ? attn(t.due) : null;
-  function flagCard(card, a) { if (!a) return; card.classList.add("attn", a.lvl); card.prepend(h("div", { class: "flag", text: a.label })); }
+  function flagCard(card, a) { if (!a) return; card.classList.add("attn", a.lvl); card.title = a.label; }
   function colAlert(flags) {
     const n = flags.length; if (!n) return null;
     return h("span", { class: "alert" + (flags.some((f) => f.lvl === "late") ? "" : " soon"), title: `${n} need${n === 1 ? "s" : ""} attention`, text: String(n) });
@@ -878,8 +887,11 @@ body { overflow-x: clip }
     const auto = autoTasks();
     const cols = TASK_COLS.map(([k, n], ci) => {
       const inCol = S.tasks.concat(k === "todo" ? auto : []).filter((t) => (t.col || "todo") === k).sort((a, b) => str(a.due || "9999").localeCompare(str(b.due || "9999")));
-      const col = h("div", { class: "col", style: "flex-basis:280px" },
-        h("div", { class: "col-h" }, h("span", { class: "sw", style: `background:${TASK_SW[k]}` }), n, colAlert(inCol.map(taskAttn).filter(Boolean)), h("span", { class: "n", text: String(inCol.length) })),
+      const folded = k === "done" && store.get("org.showDone") !== "1";
+      const col = h("div", { class: "col" + (folded ? " folded" : ""), "data-col": k, style: "flex-basis:280px" },
+        h("div", { class: "col-h" }, h("span", { class: "sw", style: `background:${TASK_SW[k]}` }), n, colAlert(inCol.map(taskAttn).filter(Boolean)), h("span", { class: "n", text: String(inCol.length) }),
+          k === "done" && inCol.length ? h("button", { type: "button", class: "btn plain fold", "aria-expanded": String(!folded), text: folded ? "Show" : "Hide",
+            onclick: () => { store.set("org.showDone", folded ? "1" : "0"); renderTasks(); } }) : null),
         inCol.map((t) => {
           const done = k === "done";
           const [ck, cn, cc] = catOf(t);
