@@ -5,10 +5,14 @@
 // online test and its deadline, an interview, a rejection) and shows it on
 // Today for you to add. Only what it found is stored, not the emails.
 //
+// READ-ONLY: it uses the Gmail API with the gmail.readonly permission (see
+// appsscript.json), so it cannot send, change, label or delete any email.
+//
 // Setup (once):
-//   1. script.google.com > New project, paste this file in.
-//   2. Project Settings > Script properties > add MAIL_SECRET (from the laptop).
-//   3. Run "setup" once and allow access when Google asks.
+//   1. Project Settings: tick "Show appsscript.json", then paste appsscript.json.
+//   2. Services (+): add "Gmail API".
+//   3. Project Settings > Script properties: add MAIL_SECRET (from the laptop).
+//   4. Run "setup" once and allow access when Google asks.
 // "backfill" sends the last 3 weeks once; "sync" is what the schedule runs.
 
 const ENDPOINT = "https://ybquloeeqtrvqwqsqdpy.supabase.co/functions/v1/mail";
@@ -28,26 +32,41 @@ function setup() {
 function sync() { send_("newer_than:2d " + QUERY); }
 function backfill() { send_("newer_than:21d " + QUERY); }
 
+// Decode a Gmail API body part (base64url) to text.
+function decode_(data) { return data ? Utilities.newBlob(Utilities.base64DecodeWebSafe(data)).getDataAsString() : ""; }
+// The plain-text body, or the HTML one with tags removed if there's no plain text.
+function bodyOf_(part) {
+  let plain = "", html = "";
+  (function walk(p) {
+    if (!p) return;
+    if (p.mimeType === "text/plain" && !plain) plain = decode_(p.body && p.body.data);
+    else if (p.mimeType === "text/html" && !html) html = decode_(p.body && p.body.data);
+    (p.parts || []).forEach(walk);
+  })(part);
+  return plain || html.replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ");
+}
+
 function send_(query) {
   const secret = PropertiesService.getScriptProperties().getProperty("MAIL_SECRET");
   if (!secret) throw new Error("Add MAIL_SECRET in Project Settings > Script properties first.");
-  const messages = [];
-  GmailApp.search(query, 0, 100).forEach((thread) => thread.getMessages().forEach((m) => {
-    const from = m.getFrom(); // "Name <address>" or just the address
-    const addr = (from.match(/<([^>]+)>/) || [, from])[1].trim();
-    messages.push({
-      id: m.getId(), thread: thread.getId(), from: addr, name: from.replace(/<[^>]*>/, "").replace(/"/g, "").trim(),
-      subject: m.getSubject(), date: m.getDate().toISOString(), body: m.getPlainBody().slice(0, 6000),
-    });
-  }));
-  for (let i = 0; i < messages.length; i += 50) {
+  const list = Gmail.Users.Messages.list("me", { q: query, maxResults: 150 });
+  const messages = (list.messages || []).map(({ id }) => {
+    const m = Gmail.Users.Messages.get("me", id, { format: "full" });
+    const header = (n) => ((m.payload.headers || []).find((x) => x.name.toLowerCase() === n) || {}).value || "";
+    const from = header("from"); // "Name <address>" or just the address
+    return {
+      id: m.id, thread: m.threadId, from: (from.match(/<([^>]+)>/) || [, from])[1].trim(),
+      name: from.replace(/<[^>]*>/, "").replace(/"/g, "").trim(), subject: header("subject"),
+      date: new Date(Number(m.internalDate)).toISOString(), body: bodyOf_(m.payload).slice(0, 6000),
+    };
+  });
+  const post = (batch) => {
     const res = UrlFetchApp.fetch(ENDPOINT, {
       method: "post", contentType: "application/json", headers: { "x-mail-secret": secret },
-      payload: JSON.stringify({ messages: messages.slice(i, i + 50) }), muteHttpExceptions: true,
+      payload: JSON.stringify({ messages: batch }), muteHttpExceptions: true,
     });
     console.log(res.getResponseCode() + " " + res.getContentText());
-  }
-  if (!messages.length) { // still tell the Organiser it checked, so Settings shows the time
-    UrlFetchApp.fetch(ENDPOINT, { method: "post", contentType: "application/json", headers: { "x-mail-secret": secret }, payload: JSON.stringify({ messages: [] }), muteHttpExceptions: true });
-  }
+  };
+  if (!messages.length) post([]); // still tell the Organiser it checked, so Settings shows the time
+  for (let i = 0; i < messages.length; i += 50) post(messages.slice(i, i + 50));
 }
