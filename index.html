@@ -944,7 +944,7 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
     });
     test.addEventListener("click", async () => {
       test.disabled = true;
-      try { const r = await p.test(); msg.textContent = r && r.sent ? "Sent. It should arrive in a few seconds." : "Nothing was sent. Turn notifications off and on again."; }
+      try { const r = await p.test(); msg.textContent = r && r.sent ? "Sent. It should arrive in a few seconds." : "Nothing was sent" + (r && r.errors && r.errors.length ? ": " + r.errors[0] : ". Turn notifications off and on again."); }
       catch { msg.textContent = "Couldn't send a test. Check your connection."; }
       test.disabled = false;
     });

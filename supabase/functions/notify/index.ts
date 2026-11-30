@@ -63,7 +63,8 @@ Deno.serve(async (req) => {
     test = true;
   }
 
-  webpush.setVapidDetails("mailto:organiser@example.invalid", Deno.env.get("VAPID_PUBLIC_KEY")!, Deno.env.get("VAPID_PRIVATE_KEY")!);
+  // Apple rejects placeholder contacts, so use the app's own address.
+  webpush.setVapidDetails("https://thatomkoni.github.io/organiser/", Deno.env.get("VAPID_PUBLIC_KEY")!, Deno.env.get("VAPID_PRIVATE_KEY")!);
 
   // University tests from the timetable feed (one feed for this Organiser).
   const today = ukDate(new Date());
@@ -78,6 +79,7 @@ Deno.serve(async (req) => {
   }
 
   let sent = 0, removed = 0;
+  const errors: string[] = [];
   for (const userId of userIds) {
     const items = await itemsFor(admin, userId, tests);
     if (!items.length && !test) continue; // nothing urgent: stay quiet
@@ -94,6 +96,7 @@ Deno.serve(async (req) => {
         sent++;
       } catch (e) {
         const code = (e as { statusCode?: number }).statusCode;
+        errors.push(`${code ?? "?"} ${String((e as { body?: string }).body ?? (e as Error).message).slice(0, 200)}`);
         if (code === 404 || code === 410) { // the phone dropped this subscription
           await admin.from("push_subs").delete().eq("user_id", userId).eq("endpoint", s.endpoint);
           removed++;
@@ -101,5 +104,5 @@ Deno.serve(async (req) => {
       }
     }
   }
-  return json({ users: userIds.length, sent, removed });
+  return json({ users: userIds.length, sent, removed, errors });
 });
