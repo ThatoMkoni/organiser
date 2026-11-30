@@ -54,7 +54,7 @@ self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   e.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    if (wins.length) return wins[0].focus();
+    if (wins.length) { wins[0].postMessage({ go: "today" }); return wins[0].focus(); }
     return self.clients.openWindow(new URL(e.notification.data.url, self.registration.scope).href);
   })());
 });
