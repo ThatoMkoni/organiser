@@ -193,7 +193,7 @@ button.tile[aria-pressed="true"] > span:last-child { color: var(--accent-text) }
 .ev { position: absolute; left: 3px; right: 4px; border-radius: 6px; padding: 4px 7px; overflow: hidden; cursor: pointer; border: 0; text-align: left; font-size: 12px; line-height: 1.25; letter-spacing: 0;
   background: color-mix(in srgb, var(--k) 18%, var(--surface)); color: color-mix(in srgb, var(--k) 70%, var(--label)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 35%, transparent) }
 .ev b { display: block; font-weight: 600; overflow-wrap: anywhere }
-.ev.uni { cursor: default; border-left: 3px solid var(--k) }
+.ev.uni { border-left: 3px solid var(--k) }
 .ev.test { box-shadow: 0 0 0 2px var(--red) }
 .ev span { opacity: .9 }
 .now-line { position: absolute; left: -4px; right: 0; height: 2px; background: var(--today); z-index: 1; pointer-events: none }
@@ -276,6 +276,15 @@ body { padding-bottom: calc(64px + env(safe-area-inset-bottom)) !important }
 
 /* Settings (iOS grouped list) */
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; min-height: 48px; position: relative; font-size: 16px; width: 100%; border: 0; background: none; text-align: left; cursor: pointer }
+.ev-head { padding: 6px 4px 0 }
+.ev-head h3 { margin: 0 0 8px; font: 700 24px/1.2 var(--font-display); letter-spacing: -.02em; overflow-wrap: anywhere }
+.ev-head p { margin: 2px 0; color: var(--label-2); font-size: 15px; line-height: 1.35 }
+.ev-head .ev-where { color: var(--label); margin-bottom: 8px }
+.ev-head .ev-soon { color: var(--today); font-weight: 600 }
+.ev-cal { display: inline-flex; align-items: center; gap: 8px; color: var(--label-2) }
+.ev-cal i { width: 10px; height: 10px; border-radius: 50% }
+.ev-val { color: var(--label-2); font-variant-numeric: tabular-nums }
+button.set-row { font: inherit; color: inherit }
 .set-row + .set-row::before { content: ""; position: absolute; top: 0; right: 0; left: 16px; height: .5px; background: var(--sep) }
 .set-row.blue { color: var(--accent-text) } .set-row.red { color: var(--red); justify-content: center }
 .set-row:disabled { opacity: .45; cursor: default }
@@ -702,7 +711,7 @@ body { overflow-x: clip }
       saveBtn.disabled = false;
       if (ok) closeSheet();
     };
-    dlg.showModal();
+    if (!dlg.open) dlg.showModal();
     requestAnimationFrame(() => requestAnimationFrame(() => dlg.classList.add("in")));
     const firstEmpty = Object.keys(inputs).find((k) => !inputs[k].value && inputs[k].tagName !== "SELECT");
     if (firstEmpty && matchMedia("(hover: hover)").matches) inputs[firstEmpty].focus();
@@ -1139,7 +1148,7 @@ body { overflow-x: clip }
         if (b <= a) continue;
         const top = ((Math.max(a, H0 * 60) - H0 * 60) / 30) * PX_HALF, bot = ((Math.min(b, H1 * 60) - H0 * 60) / 30) * PX_HALF;
         const hm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-        col.append(h("div", { class: "ev uni" + (u.kind === "test" ? " test" : ""), style: `--k:var(${u.kind === "test" ? "--red" : u.kind === "lab" ? "--k-lab" : "--k-lecture"});top:${top + 1}px;height:${Math.max(bot - top - 2, 20)}px`, title: [u.title, u.type, u.where].filter(Boolean).join("\n") },
+        col.append(h("button", { type: "button", onclick: () => showEvent(u), class: "ev uni" + (u.kind === "test" ? " test" : ""), style: `--k:var(${u.kind === "test" ? "--red" : u.kind === "lab" ? "--k-lab" : "--k-lecture"});top:${top + 1}px;height:${Math.max(bot - top - 2, 20)}px`, title: [u.title, u.type, u.where].filter(Boolean).join("\n") },
           h("b", { text: (u.kind === "test" ? "Test: " : "") + str(u.title) }), h("span", { text: `${hm(a0)}–${hm(b0)}${u.where ? " · " + str(u.where) : ""}` })));
       }
       for (const s of S.slots.filter((s) => Number(s.day) === di)) {
@@ -1178,7 +1187,7 @@ body { overflow-x: clip }
   function classesToday() {
     const today = isoToday(), list = [];
     for (const u of S.uni) if (isoOf(new Date(u.start)) === today)
-      list.push({ s: hm(u.start), e: hm(u.end), title: str(u.title), where: str(u.where), test: u.kind === "test", c: u.kind === "test" ? "var(--red)" : u.kind === "lab" ? "var(--k-lab)" : "var(--k-lecture)" });
+      list.push({ u, s: hm(u.start), e: hm(u.end), title: str(u.title), where: str(u.where), test: u.kind === "test", c: u.kind === "test" ? "var(--red)" : u.kind === "lab" ? "var(--k-lab)" : "var(--k-lecture)" });
     for (const b of S.slots) if (+b.day === todayIdx())
       list.push({ s: str(b.start), e: str(b.end), title: str(b.title), where: str(b.where), c: `var(--k-${SLOT_KINDS.some(([k]) => k === b.kind) ? b.kind : "other"})`, slot: b });
     return list.sort((a, b) => a.s.localeCompare(b.s));
@@ -1223,9 +1232,47 @@ body { overflow-x: clip }
         const row = h("div", { class: "item" + (toMin(c.e) != null && toMin(c.e) < nowMin ? " past" : "") + (c.test ? " test" : "") },
           h("div", { class: "time" }, c.s, h("span", { text: c.e })), h("i", { class: "bar-c", style: `--c:${c.c}` }),
           h("div", { style: "min-width:0" }, h("div", { class: "t", text: c.test ? c.title + " test" : c.title }), c.where ? h("div", { class: "sub", text: c.where }) : null));
-        if (c.slot) { row.style.cursor = "pointer"; row.addEventListener("click", () => editSlot(c.slot)); }
+        row.style.cursor = "pointer";
+        row.addEventListener("click", () => (c.slot ? editSlot(c.slot) : showEvent(c.u)));
         return row;
       }) : h("div", { class: "calm", text: S.uni.length || S.slots.length ? "No classes today." : "Loading timetable…" }))));
+  }
+
+  // ---------- event details (like Calendar on iPhone) ----------
+  function showEvent(u) {
+    const a = new Date(u.start), b = new Date(u.end), iso = isoOf(a), n = daysUntil(iso);
+    const kind = u.kind === "test" ? ["Test", "var(--red)"] : u.kind === "lab" ? ["Lab", "var(--k-lab)"] : ["Lecture", "var(--k-lecture)"];
+    const title = str(u.title) + (u.kind === "test" ? " test" : "");
+    const later = S.uni.filter((x) => x.title === u.title && x.start > u.start).slice(0, 3);
+    const row = (label, value) => h("div", { class: "set-row" }, h("span", { text: label }), value);
+    const dayBefore = isoOf(new Date(a.getFullYear(), a.getMonth(), a.getDate() - 1));
+    const addTask = () => editTask(null, "todo", u.kind === "test"
+      ? { title: `Revise for ${str(u.title)} test`, cat: "university", due: dayBefore >= isoToday() ? dayBefore : iso }
+      : { title: `${str(u.title)}: `, cat: "university", due: iso });
+    form.replaceChildren();
+    form.onsubmit = (e) => { e.preventDefault(); closeSheet(); };
+    form.append(
+      h("div", { class: "grab" }),
+      h("div", { class: "sheet-h" }, h("span"), h("h2", { id: "dlg-title", text: kind[0] }), h("button", { type: "submit", class: "btn plain r", style: "font-weight:700", text: "Done" })),
+      h("div", { class: "sheet-body" },
+        h("div", { class: "ev-head" },
+          h("h3", { text: title }),
+          u.where ? h("p", { class: "ev-where", text: str(u.where) }) : null,
+          h("p", { text: a.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) }),
+          h("p", { text: `from ${hm(u.start)} to ${hm(u.end)}` }),
+          n >= 0 && n <= 6 ? h("p", { class: n === 0 ? "ev-soon" : "", text: n === 0 ? (b < new Date() ? "Earlier today" : a <= new Date() ? "Happening now" : "Today") : relDays(n) }) : null),
+        h("div", { class: "group" },
+          row("Calendar", h("span", { class: "ev-cal" }, h("i", { style: `background:${kind[1]}` }), kind[0])),
+          u.type && u.type.toLowerCase() !== kind[0].toLowerCase() ? row("Type", h("span", { class: "ev-val", text: str(u.type) })) : null),
+        later.length ? h("div", {}, h("p", { class: "set-note", style: "margin:0 16px 6px", text: "NEXT SESSIONS" }),
+          h("div", { class: "group" }, later.map((x) => h("button", { type: "button", class: "set-row", onclick: () => showEvent(x) },
+            h("span", { text: new Date(x.start).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) }),
+            h("span", { class: "ev-val", text: `${hm(x.start)}–${hm(x.end)}` }))))) : null,
+        h("div", { class: "group" },
+          h("button", { type: "button", class: "set-row blue", onclick: addTask }, u.kind === "test" ? "Add Revision Task" : "Add Task"),
+          view !== "week" ? h("button", { type: "button", class: "set-row blue", onclick: () => { closeSheet(); showDay(iso); } }, "Show in Week") : null)));
+    if (!dlg.open) dlg.showModal();
+    requestAnimationFrame(() => requestAnimationFrame(() => dlg.classList.add("in")));
   }
 
   // ---------- settings ----------
