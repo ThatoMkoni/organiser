@@ -14,13 +14,18 @@
   let resolveUser;
   const userReady = new Promise((r) => (resolveUser = r));
 
+  // Offline with an expired sign-in, Supabase can't refresh it. Open with the
+  // last signed-in user's saved copy instead of the sign-in sheet; sign in
+  // properly once the connection returns.
+  let offlineUser = false;
   sb.auth.getSession().then(({ data }) => {
-    if (data.session) resolveUser(data.session.user);
+    if (data.session) { localStorage.setItem("org:lastUser", data.session.user.id); resolveUser(data.session.user); }
+    else if (!navigator.onLine && localStorage.getItem("org:lastUser")) { offlineUser = true; resolveUser({ id: localStorage.getItem("org:lastUser") }); }
     else showSignIn();
   });
   sb.auth.onAuthStateChange((event, session) => {
     if (event === "SIGNED_OUT") location.reload();
-    else if (session) resolveUser(session.user);
+    else if (session) { localStorage.setItem("org:lastUser", session.user.id); resolveUser(session.user); }
   });
 
   function el(tag, attrs = {}, ...kids) {
@@ -63,6 +68,7 @@
         if (error) { err.textContent = friendly(error); return; }
         if (!data.session) { err.textContent = "Account made, but it needs email confirmation. In Supabase turn off Confirm email, then sign in."; showForm("in"); return; }
         wrap.remove(); style.remove();
+        localStorage.setItem("org:lastUser", data.user.id);
         resolveUser(data.user);
       } },
         el("img", { src: "icons/apple-touch-icon.png", alt: "" }),
@@ -95,16 +101,28 @@
   const listeners = {};  // name -> [next]
   const channels = {};
 
-  const snapshot = (name) => ({
+  const snapshot = (name, fromCache) => ({
     docs: [...(cache[name] || new Map())].map(([id, d]) => ({ id, data: () => d })),
-    metadata: { fromCache: false },
+    metadata: { fromCache },
   });
-  const emit = (name) => (listeners[name] || []).forEach((fn) => fn(snapshot(name)));
+  const emit = (name, fromCache = false) => (listeners[name] || []).forEach((fn) => fn(snapshot(name, fromCache)));
+
+  // Offline copy on this device, per user, so the app opens with no signal.
+  let userId = null;
+  userReady.then((u) => (userId = u.id));
+  const localKey = (name) => `org:${userId}:${name}`;
+  function saveLocal(name) {
+    try { localStorage.setItem(localKey(name), JSON.stringify([...cache[name]])); } catch {}
+  }
+  function readLocal(name) {
+    try { const v = localStorage.getItem(localKey(name)); return v ? new Map(JSON.parse(v)) : null; } catch { return null; }
+  }
 
   async function load(name) {
     const { data, error } = await sb.from(name).select("id, data");
     if (error) throw error;
     cache[name] = new Map(data.map((r) => [r.id, r.data]));
+    saveLocal(name);
     emit(name);
   }
 
@@ -112,7 +130,7 @@
   const pending = {};
   function reloadSoon(name) {
     clearTimeout(pending[name]);
-    pending[name] = setTimeout(() => load(name).catch(() => {}), 150);
+    pending[name] = setTimeout(() => (offlineUser ? Promise.resolve() : load(name)).catch(() => {}), 150);
   }
 
   function watch(name) {
@@ -122,9 +140,13 @@
       .subscribe();
   }
 
-  // Back from the background (phones pause pages): catch up.
+  // Back from the background (phones pause pages) or back online: catch up.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") Object.keys(listeners).forEach(reloadSoon);
+  });
+  addEventListener("online", () => {
+    if (offlineUser) location.reload(); // now the sign-in can be refreshed
+    else Object.keys(listeners).forEach(reloadSoon);
   });
 
   const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -137,25 +159,34 @@
 
   window.OrgStore = {
     ready: userReady,
-    signOut: () => sb.auth.signOut(),
+    signOut: () => {
+      Object.keys(localStorage).filter((k) => k.startsWith("org:")).forEach((k) => localStorage.removeItem(k));
+      return sb.auth.signOut();
+    },
     collection(name) {
       return {
         onSnapshot(next, onError) {
           (listeners[name] ||= []).push(next);
-          userReady.then(() => { watch(name); return load(name); }).catch((e) => onError && onError(e));
+          userReady.then(() => {
+            const saved = !cache[name] && readLocal(name);
+            if (saved) { cache[name] = saved; emit(name, true); } // show the saved copy straight away
+            if (offlineUser) return;
+            watch(name);
+            return load(name).catch((e) => { if (!saved) throw e; }); // offline: keep the saved copy
+          }).catch((e) => onError && onError(e));
           return () => { listeners[name] = listeners[name].filter((f) => f !== next); };
         },
         doc(id) {
           return {
             async set(data) {
               const user = await userReady;
-              (cache[name] ||= new Map()).set(id, data); emit(name); // show it straight away
+              (cache[name] ||= new Map()).set(id, data); saveLocal(name); emit(name); // show it straight away
               const { error } = await sb.from(name).upsert({ user_id: user.id, id, data }, { onConflict: "user_id,id" });
               if (error) { reloadSoon(name); throw writeError(error); }
             },
             async delete() {
               await userReady;
-              cache[name]?.delete(id); emit(name);
+              cache[name]?.delete(id); if (cache[name]) saveLocal(name); emit(name);
               const { error } = await sb.from(name).delete().eq("id", id);
               if (error) { reloadSoon(name); throw writeError(error); }
             },

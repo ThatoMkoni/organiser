@@ -135,6 +135,10 @@ button:active:not(:disabled), .card:active { transform: scale(.97) }
 .tile .dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 16px }
 .tile b { justify-self: end; font: 700 26px/1 var(--font-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums }
 .tile > span:last-child { grid-column: 1 / -1; color: var(--label-2); font-size: 14px; font-weight: 600; letter-spacing: 0 }
+button.tile { font: inherit; color: inherit; text-align: start; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .1s ease-out, box-shadow .15s }
+button.tile:active { transform: scale(.97) }
+button.tile[aria-pressed="true"] { box-shadow: var(--shadow), inset 0 0 0 2px var(--accent) }
+button.tile[aria-pressed="true"] > span:last-child { color: var(--accent-text) }
 .overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 20px; align-items: start }
 
 /* Boards */
@@ -271,6 +275,7 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script src="store.js"></script>
+<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </head>
 <body>
 <header class="bar">
@@ -300,7 +305,7 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
       </div>
     </div>
     <div class="section">
-      <div class="section-h"><h2>Pipeline</h2><button class="btn plain" id="toggle-closed" hidden></button></div>
+      <div class="section-h"><h2 id="pipeline-h">Pipeline</h2><button class="btn plain" id="clear-filter" hidden>Show Open</button></div>
       <div class="board" id="app-board"></div>
     </div>
   </section>
@@ -445,8 +450,10 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
     catch (e) { banner("Couldn't delete that. Check your connection and try again."); return false; }
   }
   function subscribe(coll) {
-    const timer = setTimeout(() => { if (!S.loaded[coll]) banner("Your saved items can't be reached yet. They'll appear when the connection returns."); }, 10000);
+    let cached = false;
+    const timer = setTimeout(() => { if (!S.loaded[coll]) banner(cached ? "You're offline. Showing the copy saved on this device; changes need a connection." : "Your saved items can't be reached yet. They'll appear when the connection returns."); }, 10000);
     db.collection(coll).onSnapshot((snap) => {
+      if (snap.metadata.fromCache) cached = true;
       S[coll] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       if (!snap.metadata.fromCache) { S.loaded[coll] = true; clearTimeout(timer); if (Object.values(S.loaded).every(Boolean)) banner(""); }
       render();
@@ -672,6 +679,22 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
   }
   function keepScroll(el, fn) { const x = el.scrollLeft; fn(); el.scrollLeft = x; }
 
+  const FILTERS = {
+    all: { n: "All", test: () => true },
+    active: { n: "In Progress", test: (a) => out(a) === "active" },
+    offers: { n: "Offers", test: (a) => ["offer", "accepted"].includes(out(a)) },
+    closed: { n: "Closed", test: (a) => isClosed(a) },
+  };
+  function setAppFilter(k) {
+    store.set("org.appFilter", k);
+    renderApps();
+    const board = $("app-board");
+    board.scrollLeft = 0;
+    if (k) { // bring the Pipeline heading just below the sticky top bar
+      const top = board.closest(".section").getBoundingClientRect().top + scrollY - (document.querySelector(".bar")?.offsetHeight || 0) - 8;
+      scrollTo({ top, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }
+  }
   function renderApps() {
     const apps = S.apps;
     const loading = db && !S.loaded.apps;
@@ -698,33 +721,38 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
     // Tiles
     const submitted = apps.filter((a) => (STAGE_I[a.stage] ?? 0) >= STAGE_I.submitted);
     const progressed = apps.filter((a) => (STAGE_I[a.stage] ?? 0) > STAGE_I.submitted);
+    // Tapping a tile filters the Pipeline below; tapping it again goes back to
+    // the default (every open application, closed ones hidden).
+    const filter = FILTERS[store.get("org.appFilter")] ? store.get("org.appFilter") : "";
     const tiles = [
-      ["tray", "var(--s2)", apps.length, "All"],
-      ["arrow", "var(--s6)", apps.filter((a) => out(a) === "active").length, "In Progress"],
-      ["star", "var(--s8)", apps.filter((a) => ["offer", "accepted"].includes(out(a))).length, "Offers"],
-      ["x", "var(--s0)", apps.filter(isClosed).length, "Closed"],
+      ["all", "tray", "var(--s2)"], ["active", "arrow", "var(--s6)"], ["offers", "star", "var(--s8)"], ["closed", "x", "var(--s0)"],
     ];
-    $("tiles").replaceChildren(...tiles.map(([ic, c, n, l]) => h("div", { class: "tile" }, h("span", { class: "dot", style: `background:${c}` }, icon(ic)), h("b", { text: String(n) }), h("span", { text: l }))));
+    $("tiles").replaceChildren(...tiles.map(([k, ic, c]) => {
+      const b = h("button", { type: "button", class: "tile", "aria-pressed": String(filter === k), "aria-controls": "app-board" },
+        h("span", { class: "dot", style: `background:${c}` }, icon(ic)), h("b", { text: String(apps.filter(FILTERS[k].test).length) }), h("span", { text: FILTERS[k].n }));
+      b.addEventListener("click", () => setAppFilter(filter === k ? "" : k));
+      return b;
+    }));
     $("reply-rate").textContent = submitted.length ? `${Math.round((progressed.length / submitted.length) * 100)}% got past submission` : "";
 
     // Board
     const board = $("app-board");
-    const cols = STAGES.map((s, i) => {
-      const inCol = apps.filter((a) => (STAGE_I[a.stage] ?? 0) === i && !isClosed(a)).sort((a, b) => str(a.next || "9999").localeCompare(str(b.next || "9999")));
-      if (i <= STAGE_I.started && !inCol.length && apps.length) return null;
+    $("pipeline-h").textContent = filter ? FILTERS[filter].n : "Pipeline";
+    $("clear-filter").hidden = !filter;
+    const shown = filter ? FILTERS[filter].test : (a) => !isClosed(a);
+    const cols = (filter === "closed" ? [] : STAGES.map((s, i) => {
+      const inCol = apps.filter((a) => (STAGE_I[a.stage] ?? 0) === i && !isClosed(a) && shown(a)).sort((a, b) => str(a.next || "9999").localeCompare(str(b.next || "9999")));
+      if ((filter || i <= STAGE_I.started) && !inCol.length && apps.length) return null;
       const col = h("div", { class: "col" },
         h("div", { class: "col-h" }, h("span", { class: "sw", style: `background:${stageColor(i)}` }), s.n, colAlert(inCol.map(appAttn).filter(Boolean)), h("span", { class: "n", text: String(inCol.length) })),
         inCol.length ? inCol.map(appCard) : h("div", { class: "col-empty" + (i === 0 && !apps.length ? " wide" : ""), text: i === 0 && !apps.length ? (loading ? "Loading…" : "No applications yet. Tap + to add your first.") : "None" }));
       dropZone(col, (data) => { const a = data.startsWith("app:") && apps.find((x) => x.id === data.slice(4)); if (a && a.stage !== s.k) moveApp(a, i - (STAGE_I[a.stage] ?? 0)); });
       return col;
-    }).filter(Boolean);
+    })).filter(Boolean);
     const closed = apps.filter(isClosed).sort((a, b) => str(b.updated).localeCompare(str(a.updated)));
-    const showClosed = store.get("org.showClosed") === "1";
-    const tog = $("toggle-closed");
-    tog.hidden = !closed.length;
-    tog.textContent = showClosed ? "Hide Closed" : `Show Closed (${closed.length})`;
-    if (showClosed) cols.push(h("div", { class: "col" }, h("div", { class: "col-h" }, h("span", { class: "sw", style: "background:var(--red)" }), "Closed", h("span", { class: "n", text: String(closed.length) })),
+    if (filter === "all" || filter === "closed") cols.push(h("div", { class: "col" }, h("div", { class: "col-h" }, h("span", { class: "sw", style: "background:var(--red)" }), "Closed", h("span", { class: "n", text: String(closed.length) })),
       closed.length ? closed.map(appCard) : h("div", { class: "col-empty wide", text: "Rejections and withdrawals land here, with the stage they reached." })));
+    if (!cols.length) cols.push(h("div", { class: "col" }, h("div", { class: "col-empty wide", text: "Nothing here yet." })));
     keepScroll(board, () => board.replaceChildren(...cols));
   }
 
@@ -768,7 +796,7 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
     });
     keepScroll(board, () => board.replaceChildren(...cols));
   }
-  $("toggle-closed").addEventListener("click", () => { store.set("org.showClosed", store.get("org.showClosed") === "1" ? "0" : "1"); renderApps(); });
+  $("clear-filter").addEventListener("click", () => setAppFilter(""));
   const clearBtn = $("clear-done");
   let clearTimer = 0;
   clearBtn.addEventListener("click", async () => {
