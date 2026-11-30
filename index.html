@@ -268,6 +268,8 @@ dialog.in::backdrop { background: rgba(0, 0, 0, .32) }
 body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
 [hidden] { display: none !important }
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
 <script src="store.js"></script>
 </head>
 <body>
@@ -313,6 +315,7 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
     <div class="cal" id="cal"><div class="cal-grid" id="tt"></div></div>
     <p class="hint">Click an empty time to add a block. Blocks repeat every week.</p>
   </section>
+  <p class="hint" style="text-align:center;margin-top:28px"><button class="btn plain" type="button" onclick="window.OrgStore && OrgStore.signOut && OrgStore.signOut()">Sign Out</button></p>
 </div>
 
 <dialog id="dlg" aria-labelledby="dlg-title"><form id="dlg-form" method="dialog"></form></dialog>
@@ -426,7 +429,7 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
   function banner(msg) { const b = $("banner"); b.textContent = msg || ""; b.hidden = !msg; }
 
   async function save(coll, id, data) {
-    if (!db) { banner("Saving isn't available in this browser. Turn off private browsing, then reload."); return false; }
+    if (!db) { banner("Saving isn't available right now. Reload the page to try again."); return false; }
     try {
       if (id) await db.collection(coll).doc(id).set(data);
       else await db.collection(coll).add(data);
@@ -859,7 +862,8 @@ body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(saf
 
   (async () => {
     db = window.OrgStore || null;
-    if (!db) { banner("Saving isn't available in this browser. Turn off private browsing, then reload."); S.loaded = { apps: true, tasks: true, slots: true }; render(); return; }
+    if (!db) { banner("Saving isn't available right now. Reload the page to try again."); S.loaded = { apps: true, tasks: true, slots: true }; render(); return; }
+    await db.ready; // signed in; the loading timers start only after this
     subscribe("apps"); subscribe("tasks"); subscribe("slots");
   })();
 

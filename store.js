@@ -1,46 +1,167 @@
-// Local storage backend for the Organiser.
+// Supabase backend for the Organiser.
 // Same interface the page already uses: store.collection(name) with
 // onSnapshot(next, onError), doc(id).set(data), doc(id).delete(), add(data).
-// Stage 3 swaps this file for a Supabase-backed one with the same interface.
+// Rows live in tables apps / tasks / slots as {user_id, id, data}; the
+// database's "own rows" rule limits every query to the signed-in user.
+// Also owns sign-in: email + password, shown as a full-screen sheet.
 (() => {
-  const KEY = (name) => "organiser:" + name;
-  const listeners = {};
-
-  function read(name) {
-    try { return JSON.parse(localStorage.getItem(KEY(name)) || "{}"); }
-    catch { return {}; }
-  }
-  function write(name, docs) {
-    try { localStorage.setItem(KEY(name), JSON.stringify(docs)); }
-    catch (e) { const err = new Error("Couldn't save"); err.code = e && e.name === "QuotaExceededError" ? "quota_exceeded" : "write_failed"; throw err; }
-  }
-  function snapshot(name) {
-    const docs = read(name);
-    return { docs: Object.entries(docs).map(([id, d]) => ({ id, data: () => d })), metadata: { fromCache: false } };
-  }
-  function emit(name) { (listeners[name] || []).forEach((fn) => fn(snapshot(name))); }
-  const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
-
-  // Another tab or window changed the data: refresh this one too.
-  addEventListener("storage", (e) => {
-    if (e.key && e.key.startsWith("organiser:")) emit(e.key.slice("organiser:".length));
+  const { supabaseUrl, supabaseKey } = window.ORG_CONFIG;
+  const sb = window.supabase.createClient(supabaseUrl, supabaseKey, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
   });
 
+  // ---------- sign-in ----------
+  let resolveUser;
+  const userReady = new Promise((r) => (resolveUser = r));
+
+  sb.auth.getSession().then(({ data }) => {
+    if (data.session) resolveUser(data.session.user);
+    else showSignIn();
+  });
+  sb.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_OUT") location.reload();
+    else if (session) resolveUser(session.user);
+  });
+
+  function el(tag, attrs = {}, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "text") e.textContent = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+    }
+    e.append(...kids.filter(Boolean));
+    return e;
+  }
+
+  function showSignIn() {
+    const style = el("style", { text: `
+      .signin { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: grid; place-items: center;
+        padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom)) }
+      .signin form { width: min(380px, 100%); display: flex; flex-direction: column; gap: 14px }
+      .signin img { width: 72px; height: 72px; border-radius: 17px; box-shadow: var(--shadow) }
+      .signin h1 { margin: 6px 0 0; font: 700 30px/1.1 var(--font-display); letter-spacing: -.02em }
+      .signin p { margin: 0; color: var(--label-2); font-size: 15px; line-height: 1.4 }
+      .signin input { font: inherit; font-size: 17px; padding: 13px 14px; border-radius: 12px; border: 0;
+        background: var(--surface); color: var(--label); box-shadow: var(--shadow); width: 100% }
+      .signin button.go { font: inherit; font-weight: 600; font-size: 17px; padding: 13px; border: 0; border-radius: 12px;
+        background: var(--accent); color: var(--on-accent); cursor: pointer }
+      .signin button.go:disabled { opacity: .5 }
+      .signin button.link { font: inherit; font-size: 15px; border: 0; background: none; color: var(--accent-text); cursor: pointer; padding: 4px }
+      .signin .err { color: var(--red); font-size: 14px; min-height: 1.2em } ` });
+    const wrap = el("div", { class: "signin", role: "dialog", "aria-modal": "true", "aria-labelledby": "signin-h" });
+    function showForm(mode) { // mode: "in" (sign in) or "up" (create account, first time only)
+      const up = mode === "up";
+      const email = el("input", { type: "email", name: "email", autocomplete: "username", inputmode: "email", required: "", placeholder: "Email", "aria-label": "Email" });
+      const pass = el("input", { type: "password", name: "password", autocomplete: up ? "new-password" : "current-password", required: "", minlength: "8", placeholder: up ? "New password (8+ characters)" : "Password", "aria-label": "Password" });
+      const err = el("div", { class: "err", role: "alert" });
+      const btn = el("button", { class: "go", type: "submit", text: up ? "Create Account" : "Sign In" });
+      const form = el("form", { onsubmit: async (e) => {
+        e.preventDefault();
+        btn.disabled = true; err.textContent = "";
+        const creds = { email: email.value.trim(), password: pass.value };
+        const { data, error } = up ? await sb.auth.signUp(creds) : await sb.auth.signInWithPassword(creds);
+        btn.disabled = false;
+        if (error) { err.textContent = friendly(error); return; }
+        if (!data.session) { err.textContent = "Account made, but it needs email confirmation. In Supabase turn off Confirm email, then sign in."; showForm("in"); return; }
+        wrap.remove(); style.remove();
+        resolveUser(data.user);
+      } },
+        el("img", { src: "icons/apple-touch-icon.png", alt: "" }),
+        el("h1", { id: "signin-h", text: up ? "Create Your Account" : "Organiser" }),
+        el("p", { text: up ? "One time only. Your phone or password manager can save the password." : "Sign in to see your applications, tasks and week." }),
+        email, pass, err, btn,
+        el("button", { class: "link", type: "button", text: up ? "I already have an account" : "First time? Create an account", onclick: () => showForm(up ? "in" : "up") }));
+      wrap.replaceChildren(form);
+      email.focus();
+    }
+
+    function friendly(error) {
+      const m = String(error && error.message || "");
+      if (/invalid login credentials/i.test(m)) return "Email or password is wrong.";
+      if (/already registered|already exists/i.test(m)) return "That email already has an account. Sign in instead.";
+      if (/signups not allowed|signup is disabled|not allowed/i.test(m)) return "New accounts are turned off for this Organiser.";
+      if (/rate limit|too many|security purposes/i.test(m)) return "Too many tries. Wait a few minutes, then try again.";
+      if (/password/i.test(m)) return m;
+      if (/fetch|network/i.test(m)) return "Can't reach the server. Check your connection.";
+      return m || "Something went wrong. Try again.";
+    }
+
+    document.head.append(style);
+    const mount = () => { document.body.append(wrap); showForm("in"); };
+    if (document.body) mount(); else addEventListener("DOMContentLoaded", mount);
+  }
+
+  // ---------- data ----------
+  const cache = {};      // name -> Map(id -> data)
+  const listeners = {};  // name -> [next]
+  const channels = {};
+
+  const snapshot = (name) => ({
+    docs: [...(cache[name] || new Map())].map(([id, d]) => ({ id, data: () => d })),
+    metadata: { fromCache: false },
+  });
+  const emit = (name) => (listeners[name] || []).forEach((fn) => fn(snapshot(name)));
+
+  async function load(name) {
+    const { data, error } = await sb.from(name).select("id, data");
+    if (error) throw error;
+    cache[name] = new Map(data.map((r) => [r.id, r.data]));
+    emit(name);
+  }
+
+  // Coalesce bursts of live-update events into one reload.
+  const pending = {};
+  function reloadSoon(name) {
+    clearTimeout(pending[name]);
+    pending[name] = setTimeout(() => load(name).catch(() => {}), 150);
+  }
+
+  function watch(name) {
+    if (channels[name]) return;
+    channels[name] = sb.channel("org-" + name)
+      .on("postgres_changes", { event: "*", schema: "public", table: name }, () => reloadSoon(name))
+      .subscribe();
+  }
+
+  // Back from the background (phones pause pages): catch up.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") Object.keys(listeners).forEach(reloadSoon);
+  });
+
+  const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+
+  function writeError(error) {
+    const e = new Error(error && error.message || "write failed");
+    e.code = "write_failed";
+    return e;
+  }
+
   window.OrgStore = {
+    ready: userReady,
+    signOut: () => sb.auth.signOut(),
     collection(name) {
       return {
         onSnapshot(next, onError) {
           (listeners[name] ||= []).push(next);
-          queueMicrotask(() => { try { next(snapshot(name)); } catch (e) { onError && onError(e); } });
+          userReady.then(() => { watch(name); return load(name); }).catch((e) => onError && onError(e));
           return () => { listeners[name] = listeners[name].filter((f) => f !== next); };
         },
         doc(id) {
           return {
-            async set(data) { const docs = read(name); docs[id] = data; write(name, docs); emit(name); },
-            async delete() { const docs = read(name); delete docs[id]; write(name, docs); emit(name); },
+            async set(data) {
+              const user = await userReady;
+              (cache[name] ||= new Map()).set(id, data); emit(name); // show it straight away
+              const { error } = await sb.from(name).upsert({ user_id: user.id, id, data }, { onConflict: "user_id,id" });
+              if (error) { reloadSoon(name); throw writeError(error); }
+            },
+            async delete() {
+              await userReady;
+              cache[name]?.delete(id); emit(name);
+              const { error } = await sb.from(name).delete().eq("id", id);
+              if (error) { reloadSoon(name); throw writeError(error); }
+            },
           };
         },
-        async add(data) { const docs = read(name); docs[newId()] = data; write(name, docs); emit(name); },
+        async add(data) { return this.doc(newId()).set(data); },
       };
     },
   };

@@ -1,7 +1,10 @@
 # Organiser
 
-Applications, tasks and timetable. Static web app; add it to your iPhone home screen from Safari.
+Applications, tasks and timetable. Static web app on GitHub Pages; data in Supabase.
+On iPhone: open the site in Safari, Share, Add to Home Screen.
 
-- `index.html` app (generated once from the Claude version by `tools/build.py`)
-- `store.js` storage (browser storage now; Supabase in stage 3)
+- `index.html` the app (first generated from the Claude version by `tools/build.py`; edit it directly now)
+- `store.js` sign-in (email + password) and storage (Supabase tables apps / tasks / slots)
+- `config.js` public Supabase URL and publishable key (never a secret key)
+- `supabase/schema.sql` tables, grants and the "own rows" privacy rule
 - `manifest.webmanifest`, `icons/` home-screen app name and icons
