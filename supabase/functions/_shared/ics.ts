@@ -1,6 +1,6 @@
 // Parse a university iCalendar (Celcat) feed into simple events.
 // Shared by the timetable and notify functions.
-export type Ev = { id: string; start: string; end: string; title: string; type: string; where: string; kind: string };
+export type Ev = { id: string; start: string; end: string; title: string; type: string; where: string; kind: string; details: string };
 
 // iCalendar text: long lines are folded onto continuation lines that start
 // with a space, and , ; \ and newlines are backslash-escaped.
@@ -27,7 +27,9 @@ export function parse(ics: string): Ev[] {
     const kind = /test|exam/i.test(type) ? "test" : /lab/i.test(type) ? "lab" : "lecture";
     const where = [...new Set(unesc(f.LOCATION).split(";").map((s) => s.replace(/\(via [^)]*\)/i, "").trim()).filter(Boolean))].join(", ");
     const start = toIso(f.DTSTART), end = toIso(f.DTEND) || start;
-    if (start) out.push({ id: f.UID || start + title, start, end, title, type, where, kind });
+    // The event's notes as Celcat writes them (module, type, lecturer, ids), shown in the app's event sheet.
+    const details = unesc(f.DESCRIPTION).split("\n").map((s) => s.trim()).filter(Boolean).join("\n").slice(0, 600);
+    if (start) out.push({ id: f.UID || start + title, start, end, title, type, where, kind, details });
   }
   return out.sort((a, b) => a.start.localeCompare(b.start));
 }

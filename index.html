@@ -276,11 +276,24 @@ body { padding-bottom: calc(64px + env(safe-area-inset-bottom)) !important }
 
 /* Settings (iOS grouped list) */
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; min-height: 48px; position: relative; font-size: 16px; width: 100%; border: 0; background: none; text-align: left; cursor: pointer }
-.ev-head { padding: 6px 4px 0 }
-.ev-head h3 { margin: 0 0 8px; font: 700 24px/1.2 var(--font-display); letter-spacing: -.02em; overflow-wrap: anywhere }
-.ev-head p { margin: 2px 0; color: var(--label-2); font-size: 15px; line-height: 1.35 }
-.ev-head .ev-where { color: var(--label); margin-bottom: 8px }
-.ev-head .ev-soon { color: var(--today); font-weight: 600 }
+/* Event sheet (Calendar on iPhone) */
+.sheet-h.plain { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none }
+.x-btn { width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0; display: grid; place-items: center; background: var(--fill-2); color: var(--label-2); cursor: pointer; position: relative }
+.x-btn .ico { width: 13px; height: 13px; stroke-width: 2.8 } .x-btn::after { content: ""; position: absolute; inset: -7px }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.ev-head { border-left: 4px solid var(--c); border-radius: 2px; padding: 2px 0 2px 12px; margin-top: -4px }
+.ev-head h3 { margin: 0 0 6px; font: 700 22px/1.2 var(--font-display); letter-spacing: -.02em; overflow-wrap: anywhere }
+.ev-head p { margin: 1px 0; color: var(--label); font-size: 15px; line-height: 1.35; font-variant-numeric: tabular-nums }
+.ev-head .ev-soon { color: var(--today); font-weight: 600; margin-top: 4px }
+.sheet-sec { display: flex; flex-direction: column; gap: 6px }
+.sheet-sec .lbl { margin: 0 16px; font-size: 13px; font-weight: 600; color: var(--label-2) }
+.mini-tl { position: relative; margin: 10px 14px 10px 0 }
+.mini-tl[role="button"] { cursor: pointer }
+.mini-tl .hr { position: absolute; left: 56px; right: 0; border-top: .5px solid var(--sep) }
+.mini-tl .hr span { position: absolute; left: -44px; top: -8px; font-size: 11px; color: var(--label-3); font-variant-numeric: tabular-nums }
+.mini-tl .blk { position: absolute; left: 60px; right: 0; border-radius: 6px; padding: 4px 8px; background: var(--c); color: #fff; font-size: 12px; line-height: 1.25; overflow: hidden }
+.mini-tl .blk b { display: block; font-weight: 600 }
+.ev-notes { margin: 0; padding: 12px 16px; font-size: 15px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere }
 .ev-cal { display: inline-flex; align-items: center; gap: 8px; color: var(--label-2) }
 .ev-cal i { width: 10px; height: 10px; border-radius: 50% }
 .ev-val { color: var(--label-2); font-variant-numeric: tabular-nums }
@@ -1244,35 +1257,47 @@ body { overflow-x: clip }
     const kind = u.kind === "test" ? ["Test", "var(--red)"] : u.kind === "lab" ? ["Lab", "var(--k-lab)"] : ["Lecture", "var(--k-lecture)"];
     const title = str(u.title) + (u.kind === "test" ? " test" : "");
     const later = S.uni.filter((x) => x.title === u.title && x.start > u.start).slice(0, 3);
+    const sec = (label, ...kids) => h("div", { class: "sheet-sec" }, label ? h("p", { class: "lbl", text: label }) : null, ...kids);
     const row = (label, value) => h("div", { class: "set-row" }, h("span", { text: label }), value);
     const dayBefore = isoOf(new Date(a.getFullYear(), a.getMonth(), a.getDate() - 1));
     const addTask = () => editTask(null, "todo", u.kind === "test"
       ? { title: `Revise for ${str(u.title)} test`, cat: "university", due: dayBefore >= isoToday() ? dayBefore : iso }
       : { title: `${str(u.title)}: `, cat: "university", due: iso });
+    // Mini timeline: the event in the context of its day, an hour either side.
+    const am = a.getHours() * 60 + a.getMinutes(), bm = Math.max(am + 15, b.getHours() * 60 + b.getMinutes());
+    const h0 = Math.max(0, Math.floor(am / 60) - 1), h1 = Math.min(24, Math.ceil(bm / 60) + 1), PX = 30;
+    const tl = h("div", { class: "mini-tl", style: `height:${(h1 - h0) * PX}px`, role: view !== "week" ? "button" : null, "aria-label": view !== "week" ? "Show in Week" : null },
+      Array.from({ length: h1 - h0 }, (_, i) => h("div", { class: "hr", style: `top:${i * PX}px` }, h("span", { text: `${pad(h0 + i)}:00` }))),
+      h("div", { class: "blk", style: `--c:${kind[1]};top:${((am - h0 * 60) / 60) * PX}px;height:${Math.max(18, ((bm - am) / 60) * PX - 2)}px` },
+        h("b", { text: title }), h("span", { text: [`${hm(u.start)}–${hm(u.end)}`, str(u.where)].filter(Boolean).join(" · ") })));
+    if (view !== "week") tl.addEventListener("click", () => { closeSheet(); showDay(iso); });
+    const when = n === 0 ? (b < new Date() ? "Earlier today" : a <= new Date() ? "Happening now" : "Today") : n > 0 && n <= 6 ? relDays(n) : "";
     form.replaceChildren();
     form.onsubmit = (e) => { e.preventDefault(); closeSheet(); };
     form.append(
       h("div", { class: "grab" }),
-      h("div", { class: "sheet-h" }, h("span"), h("h2", { id: "dlg-title", text: kind[0] }), h("button", { type: "submit", class: "btn plain r", style: "font-weight:700", text: "Done" })),
+      h("div", { class: "sheet-h plain" }, h("button", { type: "submit", class: "x-btn l", "aria-label": "Close" }, icon("x")), h("h2", { id: "dlg-title", class: "sr", text: title }), h("span")),
       h("div", { class: "sheet-body" },
-        h("div", { class: "ev-head" },
+        h("div", { class: "ev-head", style: `--c:${kind[1]}` },
           h("h3", { text: title }),
-          u.where ? h("p", { class: "ev-where", text: str(u.where) }) : null,
           h("p", { text: a.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) }),
-          h("p", { text: `from ${hm(u.start)} to ${hm(u.end)}` }),
-          n >= 0 && n <= 6 ? h("p", { class: n === 0 ? "ev-soon" : "", text: n === 0 ? (b < new Date() ? "Earlier today" : a <= new Date() ? "Happening now" : "Today") : relDays(n) }) : null),
-        h("div", { class: "group" },
+          h("p", { text: `${hm(u.start)}–${hm(u.end)}` }),
+          when ? h("p", { class: "ev-soon", text: when }) : null),
+        u.where ? sec("Location", h("div", { class: "group" }, h("div", { class: "set-row", text: str(u.where) }))) : null,
+        h("div", { class: "group" }, tl),
+        sec("Options", h("div", { class: "group" },
           row("Calendar", h("span", { class: "ev-cal" }, h("i", { style: `background:${kind[1]}` }), kind[0])),
-          u.type && u.type.toLowerCase() !== kind[0].toLowerCase() ? row("Type", h("span", { class: "ev-val", text: str(u.type) })) : null),
-        later.length ? h("div", {}, h("p", { class: "set-note", style: "margin:0 16px 6px", text: "NEXT SESSIONS" }),
-          h("div", { class: "group" }, later.map((x) => h("button", { type: "button", class: "set-row", onclick: () => showEvent(x) },
-            h("span", { text: new Date(x.start).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) }),
-            h("span", { class: "ev-val", text: `${hm(x.start)}–${hm(x.end)}` }))))) : null,
+          u.type && u.type.toLowerCase() !== kind[0].toLowerCase() ? row("Type", h("span", { class: "ev-val", text: str(u.type) })) : null)),
+        u.details ? sec("Details", h("div", { class: "group" }, h("p", { class: "ev-notes", text: str(u.details) }))) : null,
+        later.length ? sec("Next Sessions", h("div", { class: "group" }, later.map((x) => h("button", { type: "button", class: "set-row", onclick: () => showEvent(x) },
+          h("span", { text: new Date(x.start).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) }),
+          h("span", { class: "ev-val", text: `${hm(x.start)}–${hm(x.end)}` }))))) : null,
         h("div", { class: "group" },
           h("button", { type: "button", class: "set-row blue", onclick: addTask }, u.kind === "test" ? "Add Revision Task" : "Add Task"),
           view !== "week" ? h("button", { type: "button", class: "set-row blue", onclick: () => { closeSheet(); showDay(iso); } }, "Show in Week") : null)));
     if (!dlg.open) dlg.showModal();
     requestAnimationFrame(() => requestAnimationFrame(() => dlg.classList.add("in")));
+    form.querySelector(".sheet-body").scrollTop = 0;
   }
 
   // ---------- settings ----------
