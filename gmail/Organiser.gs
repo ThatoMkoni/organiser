@@ -47,7 +47,8 @@ function bodyOf_(part) {
 }
 
 function send_(query) {
-  const secret = PropertiesService.getScriptProperties().getProperty("MAIL_SECRET");
+  const secret = PropertiesService.getScriptProperties().getProperty("MAIL_SECRET") ||
+    (typeof MAIL_SECRET_ === "string" ? MAIL_SECRET_ : "");
   if (!secret) throw new Error("Add MAIL_SECRET in Project Settings > Script properties first.");
   const list = Gmail.Users.Messages.list("me", { q: query, maxResults: 150 });
   const messages = (list.messages || []).map(({ id }) => {
