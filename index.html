@@ -337,6 +337,9 @@ dialog.in::backdrop { background: rgba(0, 0, 0, .32) }
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 9.5l4-4 4 4M8 14.5l4 4 4-4'/%3E%3C/svg%3E") no-repeat right center / 14px }
 .field select option { background: var(--surface); color: var(--label) }
 .field input::placeholder, .field textarea::placeholder { color: var(--label-3) }
+.date-chips { display: flex; gap: 8px; padding: 2px 14px 12px; flex-wrap: wrap }
+.date-chips button { border: 0; border-radius: 999px; padding: 7px 12px; font-size: 14px; font-weight: 600; background: var(--fill); color: var(--accent-text); cursor: pointer; min-height: 34px }
+.date-chips button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent) }
 .field.stack { grid-template-columns: 1fr; gap: 0; padding-top: 10px }
 .field.stack label { font-size: 13px; color: var(--label-2) }
 .field.stack input, .field.stack textarea { text-align: left; padding-top: 4px }
@@ -658,6 +661,16 @@ body { overflow-x: clip }
         input.value = str(values[f.key] ?? f.def ?? "");
         inputs[f.key] = input;
         box.append(h("div", { class: "field" + (f.stack ? " stack" : "") }, h("label", { for: id, text: f.label }), input));
+        if (f.type === "date") { // one tap instead of the date wheel
+          const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+          const day = (n) => isoOf(new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + n));
+          const chips = h("div", { class: "date-chips" });
+          const mark = () => chips.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === input.value)));
+          for (const [n, v] of [["Today", day(0)], ["Tomorrow", day(1)], ["Next Week", day(7)], ["None", ""]])
+            chips.append(h("button", { type: "button", "data-v": v, text: n, onclick: () => { input.value = v; mark(); } }));
+          input.addEventListener("input", mark); mark();
+          box.append(chips);
+        }
       }
       body.append(box);
     }
@@ -1021,7 +1034,7 @@ body { overflow-x: clip }
           const [ck, cn, cc] = catOf(t);
           if (t.auto) { // linked card: no drag, no list moves
             const card = h("div", { class: "card auto", tabindex: "0", role: "button", "data-cat": ck, style: `--c:${cc}`, "aria-label": t.title });
-            const open = () => (t.auto === "app" ? editApp(t.app) : (location.hash = "week"));
+            const open = () => (t.auto === "app" ? editApp(t.app) : showDay(t.due));
             card.addEventListener("click", (e) => { if (!e.target.closest("button")) open(); });
             card.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === card) open(); });
             card.append(h("div", { class: "task-top" },
@@ -1083,6 +1096,12 @@ body { overflow-x: clip }
   let weekOff = 0, selDay = null;
   const phoneCal = matchMedia("(max-width: 640px)");
   phoneCal.addEventListener("change", () => renderWeek());
+  function showDay(iso) { // open Week on that day (any week)
+    const d = parseIso(iso), m0 = new Date(); m0.setHours(0, 0, 0, 0); m0.setDate(m0.getDate() - todayIdx());
+    const di = (d.getDay() + 6) % 7, mon = new Date(d); mon.setDate(d.getDate() - di);
+    weekOff = Math.round((mon - m0) / (7 * 86400000)); selDay = di;
+    renderWeek(); location.hash = "week";
+  }
   function renderWeek() {
     const now = new Date(), ti = weekOff === 0 ? todayIdx() : -1;
     const monday = new Date(now); monday.setHours(0, 0, 0, 0); monday.setDate(now.getDate() - todayIdx() + weekOff * 7);
@@ -1150,7 +1169,7 @@ body { overflow-x: clip }
       items.push({ n: daysUntil(a.next), d: a.next, title: `${str(a.company)}: ${str(a.nextNote) || STAGES[STAGE_I[a.stage] ?? 0].n}`, sub: [...new Set(["Applications", str(a.role)])].filter(Boolean).join(" · "), c: CATS[0][2], open: () => editApp(a), done: () => completeStep(a) });
     for (const u of S.uni) if (u.kind === "test") {
       const d = isoOf(new Date(u.start)), n = daysUntil(d);
-      if (n >= 0) items.push({ n, d, test: true, time: hm(u.start), title: `${str(u.title)} test`, sub: ["University", hm(u.start), str(u.where)].filter(Boolean).join(" · "), c: "var(--red)", open: () => { location.hash = "week"; } });
+      if (n >= 0) items.push({ n, d, test: true, time: hm(u.start), title: `${str(u.title)} test`, sub: ["University", hm(u.start), str(u.where)].filter(Boolean).join(" · "), c: "var(--red)", open: () => showDay(d) });
     }
     return items.filter((i) => i.n <= 7).sort((a, b) => a.d.localeCompare(b.d) || str(a.time).localeCompare(str(b.time)));
   }
@@ -1184,7 +1203,7 @@ body { overflow-x: clip }
     const tiles = [
       ["Today", "today", "var(--red)", late.length + now.length, () => $("agenda").scrollIntoView({ behavior: "smooth", block: "start" })],
       ["Next 3 Days", "clock", "var(--orange)", items.filter((i) => i.n >= 1 && i.n <= 3).length, () => $("agenda").scrollIntoView({ behavior: "smooth", block: "start" })],
-      ["Classes", "week", "var(--k-lecture)", classes.length, () => { location.hash = "week"; }],
+      ["Classes", "week", "var(--k-lecture)", classes.length, () => showDay(isoToday())],
       ["Applications", "apps", "var(--green)", S.apps.filter((a) => out(a) === "active").length, () => { location.hash = "applications"; }],
     ];
     $("smart").replaceChildren(...tiles.map(([n, ic, c, v, go]) => h("button", { type: "button", style: `--c:${c}`, onclick: go },
@@ -1329,8 +1348,10 @@ body { overflow-x: clip }
   function settleViews() { for (const name of VIEWS) $("v-" + name).setAttribute("style", VIEW_CSS[name]); }
   function showPeer(name) { // lay the neighbouring section out beside the current one
     const cur = $("v-" + view), el = $("v-" + name);
+    // Measure before revealing: a section earlier on the page would push this one down.
+    const box = { top: cur.offsetTop + scrollY + "px", left: cur.offsetLeft + "px", width: cur.offsetWidth + "px" };
+    Object.assign(el.style, { position: "absolute", ...box });
     el.hidden = false;
-    Object.assign(el.style, { position: "absolute", top: cur.offsetTop + scrollY + "px", left: cur.offsetLeft + "px", width: cur.offsetWidth + "px" });
     return el;
   }
   function dropPeer(el) { if (!el) return; el.hidden = true; el.setAttribute("style", VIEW_CSS[el.id.slice(2)]); }
