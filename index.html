@@ -1013,6 +1013,12 @@ body { overflow-x: clip }
   // What Add would change, or null when the app already says it (or it's too late to matter).
   function mailChange(m) {
     const a = mailApp(m), si = (k) => STAGE_I[k] ?? 0, note = m.label + (m.time ? ` (by ${m.time})` : "");
+    const day = str(m.date).slice(0, 10);
+    // Older than your last edit of that application, or than a later email
+    // about it (submitted, rejected…): it's already been dealt with.
+    if (a && isIso(a.updated) && day < a.updated) return null;
+    if (S.mail.some((x) => x !== m && x.id !== "_status" && sameCo(x.company, m.company) && str(x.date) > str(m.date)
+      && (["done", "rejected", "expired", "offer"].includes(x.kind) || (x.kind === m.kind && INVITES.includes(m.kind) && (x.due || !m.due))))) return null; // a reminder with no date doesn't hide the invite that has one
     if (INVITES.includes(m.kind)) {
       if (m.due && daysUntil(m.due) < 0) return null;
       if (!a) return { company: m.company, stage: m.kind, outcome: "active", applied: str(m.date).slice(0, 10), next: m.due || "", nextNote: note, notes: "" };

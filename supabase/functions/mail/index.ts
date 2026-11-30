@@ -36,9 +36,9 @@ Deno.serve(async (req) => {
 
   // deno-lint-ignore no-explicit-any
   const admin = createClient<any>(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-  const { data: rows, error } = await admin.from("apps").select("id, data").eq("user_id", userId);
+  const { data: appRows, error } = await admin.from("apps").select("id, data").eq("user_id", userId);
   if (error) return json({ error: error.message }, 500);
-  const apps: App[] = (rows || []).map((r) => ({ id: r.id, ...r.data }));
+  const apps: App[] = (appRows || []).map((r) => ({ id: r.id, ...r.data }));
 
   const found = messages.flatMap((m) => {
     const e = classify(m, apps);
@@ -46,15 +46,24 @@ Deno.serve(async (req) => {
   });
   if (input.dry === true) return json({ received: messages.length, found: found.length, events: found });
 
-  // New ones only: an email you already applied or dismissed is never re-added.
-  let added = 0;
-  if (found.length) {
-    const { data, error } = await admin.from("mail")
-      .upsert(found.map(({ id, e }) => ({ user_id: userId, id, data: { ...e, status: "new" } })), { onConflict: "user_id,id", ignoreDuplicates: true })
-      .select("id");
+  // Emails you already added or dismissed are never touched again. Ones still
+  // waiting are re-read, so improved rules correct them (or drop them).
+  const ids = messages.map((m) => m.id);
+  const { data: known, error: e2 } = ids.length
+    ? await admin.from("mail").select("id, data").eq("user_id", userId).in("id", ids)
+    : { data: [], error: null };
+  if (e2) return json({ error: e2.message }, 500);
+  const status = new Map((known || []).map((r) => [r.id, r.data?.status]));
+  const rows = found.filter(({ id }) => !status.has(id) || status.get(id) === "new")
+    .map(({ id, e }) => ({ user_id: userId, id, data: { ...e, status: "new" } }));
+  const added = rows.filter((r) => !status.has(r.id)).length;
+  if (rows.length) {
+    const { error } = await admin.from("mail").upsert(rows, { onConflict: "user_id,id" });
     if (error) return json({ error: error.message }, 500);
-    added = data?.length ?? 0;
   }
+  const foundIds = new Set(found.map((f) => f.id));
+  const gone = [...status].filter(([id, st]) => st === "new" && !foundIds.has(id)).map(([id]) => id);
+  if (gone.length) await admin.from("mail").delete().eq("user_id", userId).in("id", gone);
   await admin.from("mail").upsert({ user_id: userId, id: "_status", data: { checked: new Date().toISOString(), scanned: messages.length } }, { onConflict: "user_id,id" });
-  return json({ received: messages.length, found: found.length, added });
+  return json({ received: messages.length, found: found.length, added, updated: rows.length - added, removed: gone.length });
 });

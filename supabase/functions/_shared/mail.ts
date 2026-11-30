@@ -18,15 +18,15 @@ const LABEL: Record<Kind, string> = {
 };
 
 // Newsletters and careers sites that talk about applications but aren't one.
-const NOISE = /piling up|we've got you|newsletter|webinar|\btips\b|\bprep\b|draft reminder|development report|feedback report|job alert|new jobs|internships \+|free interview|events? (this|next) week/i;
+const NOISE = /piling up|we've got you|newsletter|webinar|\btips\b|\bprep\b|draft reminder|development report|feedback report|job alert|new jobs|internships \+|free interview|events? (this|next) week|\breport\b|you would be a great fit|is hiring|follow us|incomplete application|feedback on your application/i;
 // Applicant-tracking systems: the company is in the sender name or address, not the domain.
 const ATS = /myworkday|ambertrack|groupgti|icims|smartrecruiters|hirevue|pinpoint|networx|cappassessments|shl\.com|successfactors|greenhouse|lever\.co|oleeo|tal\.net|eightfold|avature|taleo|beamery|workablemail|teamtailor/i;
 
-const REJECT = /regret to (inform|let you know|advise)|not (be )?(progress|proceed|mov)ing (forward|further|your application)|decided not to (progress|proceed|move)|will not be (progress|proceed|mov)ing|(have|has) not been successful|were not successful|unsuccessful on this occasion|not able to (progress|offer|take your application)|unable to (progress|offer|move forward)|other candidates whose|decided to pursue other/i;
+const REJECT = /regret to (inform|let you know|advise)|not (be )?(progress|proceed|mov)ing (forward|further|your application)|decided not to (progress|proceed|move)|will not be (progress|proceed|mov)ing|(have|has) not been successful|were not successful|unsuccessful on this occasion|not able to (progress|offer|take your application)|unable to (progress|offer|move forward)|other candidates whose|decided to pursue other|position (is|has) no longer|no longer (available|recruiting|accepting)|(role|position|vacancy) has (now )?been filled|(role|position|vacancy) has (now )?closed/i;
 const EXPIRED = /(we've|we have) (now )?closed your application|application (has been|was) (closed|withdrawn) as|invitation has expired|deadline (has )?passed and/i;
 const OFFER = /pleased to offer you|offer of employment|delighted to (make|offer) you (an|the) offer|conditional offer/i;
 const DONE = /thank you for (submitting|completing)|thanks for (submitting|completing)|submission (received|confirmed)|you('ve| have) (successfully )?(completed|submitted) (your|the)/i;
-const APPLIED = /thank you for (your )?appl(ying|ication)|thanks for applying|application (received|submitted)|received your application|(delighted|pleased) you('ve| have) applied|starting an application/i;
+const APPLIED = /thank you for (your )?appl(ying|ication)|thanks for applying|application (received|submitted)|received your application|(delighted|pleased) you('ve| have) applied|starting an application|thank you for your interest in|taken into (careful )?consideration/i;
 const STAGES: [Kind, RegExp][] = [
   ["ac", /assessment cent(re|er)|assessment day|in-person assessment/i],
   ["final", /final (stage )?interview|final round/i],
@@ -50,7 +50,7 @@ const addDays = (iso: string, n: number, business = false) => {
 
 // When it's due: an explicit date ("by 4 December", "deadline: 04/12/2026") wins;
 // otherwise "you have 5 calendar days" counts from when the email arrived.
-export function deadline(text: string, sent: Date): { due: string; time: string } {
+export function deadline(text: string, sent: Date, relative = true): { due: string; time: string } {
   const sentIso = isoUK(sent);
   const t = text.replace(/\s+/g, " ");
   const explicit: string[] = [];
@@ -70,6 +70,7 @@ export function deadline(text: string, sent: Date): { due: string; time: string 
   if (future.length) return { due: future[0], time: "" };
 
   // "5 calendar days", "up to 10 days", "within 7 days": take the longest real limit.
+  if (!relative) return { due: "", time: "" };
   let best = 0, business = false;
   for (const s of t.split(/(?<=[.!?|])\s/)) {
     if (!/complete|deadline|expire|submit|have|within|up to|from (the time|today|receiving)/i.test(s)) continue;
@@ -134,7 +135,7 @@ export function classify(m: Mail, apps: App[]): MailEvent | null {
   if (!kind) return null;
   const app = matchApp(m, apps);
   const sent = new Date(m.date);
-  const { due, time } = ["test", "video", "phone", "ac", "final"].includes(kind) ? deadline(m.body || "", sent) : { due: "", time: "" };
+  const { due, time } = ["test", "video", "phone", "ac", "final"].includes(kind) ? deadline(m.body || "", sent, !/reminder|don't forget|still time/i.test(subject)) : { due: "", time: "" };
   return {
     kind, label: LABEL[kind], company: app ? app.company : guessCompany(m), appId: app ? app.id : null,
     due, time, subject: subject.slice(0, 200), from: m.from, date: sent.toISOString(),

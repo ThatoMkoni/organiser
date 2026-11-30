@@ -29,8 +29,10 @@ function setup() {
   sync();
 }
 
-function sync() { send_("newer_than:2d " + QUERY); }
-function backfill() { send_("newer_than:21d " + QUERY); }
+function sync() { send_("newer_than:2d " + QUERY, false); }
+// Long, so it can stop after ~5 minutes (Google's limit is 6). Run it again and
+// it carries on from where it stopped.
+function backfill() { send_("newer_than:21d " + QUERY, true); }
 
 // Decode a Gmail API body part (base64url) to text.
 // Apps Script's Gmail service usually returns the bytes already decoded (an
@@ -58,7 +60,9 @@ function bodyOf_(part) {
   return plain || html.replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ");
 }
 
-function send_(query) {
+function send_(query, resume) {
+  const started = Date.now(), props = PropertiesService.getScriptProperties();
+  const seen = new Set(resume ? JSON.parse(props.getProperty("BACKFILL_SEEN") || "[]") : []);
   const secret = PropertiesService.getScriptProperties().getProperty("MAIL_SECRET") ||
     (typeof MAIL_SECRET_ === "string" ? MAIL_SECRET_ : "");
   if (!secret) throw new Error("Add MAIL_SECRET in Project Settings > Script properties first.");
@@ -69,15 +73,17 @@ function send_(query) {
     });
     console.log(res.getResponseCode() + " " + res.getContentText());
   };
-  const ids = (Gmail.Users.Messages.list("me", { q: query, maxResults: 150 }).messages || []).map((m) => m.id);
+  const ids = (Gmail.Users.Messages.list("me", { q: query, maxResults: 150 }).messages || []).map((m) => m.id).filter((id) => !seen.has(id));
   if (!ids.length) return post([]); // still tell the Organiser it checked, so Settings shows the time
   // Gmail allows only so many reads a minute: go steadily, back off when told
   // to, and send every 20 so a long run that stops part-way still saves its work.
-  let batch = [];
-  ids.forEach((id) => {
+  let batch = [], stopped = false;
+  const flush = () => { if (batch.length) post(batch); batch.forEach((x) => seen.add(x.id)); batch = []; if (resume) props.setProperty("BACKFILL_SEEN", JSON.stringify([...seen].slice(-400))); };
+  ids.some((id) => {
+    if (Date.now() - started > 5 * 60 * 1000) { stopped = true; return true; }
     const m = getWithRetry_(id);
     Utilities.sleep(250);
-    if (!m) return;
+    if (!m) return false;
     const header = (n) => ((m.payload.headers || []).find((x) => x.name.toLowerCase() === n) || {}).value || "";
     const from = header("from"); // "Name <address>" or just the address
     batch.push({
@@ -85,9 +91,11 @@ function send_(query) {
       name: from.replace(/<[^>]*>/, "").replace(/"/g, "").trim(), subject: header("subject"),
       date: new Date(Number(m.internalDate)).toISOString(), body: bodyOf_(m.payload).slice(0, 6000),
     });
-    if (batch.length === 20) { post(batch); batch = []; }
+    if (batch.length === 20) flush();
+    return false;
   });
-  if (batch.length) post(batch);
+  flush();
+  console.log(stopped ? "Stopped to stay within Google's time limit: run backfill again to continue." : "All done.");
 }
 
 function getWithRetry_(id) {
