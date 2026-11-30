@@ -157,7 +157,7 @@ button.tile[aria-pressed="true"] > span:last-child { color: var(--accent-text) }
 .card.closed { opacity: .72 }
 .card { -webkit-touch-callout: none }
 .card.lifted { opacity: .3 }
-.card.ghost { position: fixed; z-index: 60; margin: 0; pointer-events: none; scale: 1.04; rotate: 1.5deg; box-shadow: 0 14px 34px rgba(0, 0, 0, .24); animation: lift .18s ease-out }
+.card.ghost { position: fixed; z-index: 60; margin: 0; pointer-events: none; scale: 1.02; box-shadow: 0 14px 34px rgba(0, 0, 0, .24); animation: lift .18s ease-out }
 @keyframes lift { from { scale: 1; rotate: 0deg; box-shadow: var(--shadow) } }
 /* Needs attention: due within 3 days (orange) or today/overdue (red) */
 .card.attn { --attn: var(--red); background: color-mix(in srgb, var(--attn) 7%, var(--surface)) }
@@ -391,7 +391,7 @@ dialog.in::backdrop { background: rgba(0, 0, 0, .32) }
   .wk-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: -6px -6px 0 }
   .wk-d { border: 0; background: none; padding: 4px 0; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; color: var(--label); min-height: 44px }
   .wk-d span { font-size: 11px; font-weight: 600; color: var(--label-2) }
-  .wk-d b { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 19px; font-weight: 500; font-variant-numeric: tabular-nums; transition: background-color .15s }
+  .wk-d b { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 19px; font-weight: 500; font-variant-numeric: tabular-nums }
   .wk-d.today b { color: var(--today); font-weight: 600 }
   .wk-d.sel b { background: var(--label); color: var(--bg); font-weight: 600 }
   .wk-d.sel.today b { background: var(--today); color: #fff }
@@ -499,7 +499,7 @@ body { overflow-x: clip }
 
   <section id="v-week" class="view section" hidden>
     <div class="section-h"><h2 id="week-label">This Week</h2>
-      <div class="wk-nav"><button class="btn plain" id="wk-today" type="button" hidden>Today</button><button class="mini" id="wk-prev" type="button" aria-label="Previous week"></button><button class="mini" id="wk-next" type="button" aria-label="Next week"></button></div></div>
+      <div class="wk-nav"><button class="btn plain" id="wk-today" type="button" style="visibility:hidden">Today</button><button class="mini" id="wk-prev" type="button" aria-label="Previous week"></button><button class="mini" id="wk-next" type="button" aria-label="Next week"></button></div></div>
     <div class="legend" id="legend"></div>
     <div class="wk-strip" id="wk-strip" role="group" aria-label="Days"></div>
     <div class="cal" id="cal"><div class="cal-grid" id="tt"></div></div>
@@ -1124,6 +1124,13 @@ body { overflow-x: clip }
   $("legend").replaceChildren(...SLOT_KINDS.map(([k, n]) => h("span", {}, h("i", { style: `--k:var(--k-${k})` }), n)));
   const todayIdx = () => (new Date().getDay() + 6) % 7;
   // Which week (0 = this one) and, on a phone, which day of it is showing.
+  // Each module keeps one colour everywhere (lectures and labs alike); tests are red.
+  const MOD_COLORS = ["--s2", "--s5", "--s8", "--s6", "--s4", "--s1", "--s7", "--s3"];
+  function uniColor(u) {
+    if (u.kind === "test") return "var(--red)";
+    const mods = [...new Set(S.uni.filter((x) => x.kind !== "test").map((x) => x.title))].sort();
+    return `var(${MOD_COLORS[Math.max(0, mods.indexOf(u.title)) % MOD_COLORS.length]})`;
+  }
   let weekOff = 0, selDay = null;
   const phoneCal = matchMedia("(max-width: 640px)");
   phoneCal.addEventListener("change", () => renderWeek());
@@ -1146,7 +1153,7 @@ body { overflow-x: clip }
     const f = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
     $("week-label").textContent = weekOff === 0 ? "This Week" : weekOff === 1 ? "Next Week" : weekOff === -1 ? "Last Week" : `${f(monday)} – ${f(sunday)}`;
     const sel = curSel();
-    $("wk-today").hidden = weekOff === 0 && (selDay == null || selDay === ti);
+    $("wk-today").style.visibility = weekOff === 0 && (selDay == null || selDay === ti) ? "hidden" : "";
     const dateOf = (i) => { const d = new Date(monday); d.setDate(monday.getDate() + i); return d; };
     const busy = (i) => { const k = isoOf(dateOf(i)); return S.uni.some((u) => isoOf(new Date(u.start)) === k) || S.slots.some((s) => Number(s.day) === i); };
     $("wk-strip").replaceChildren(...DAYS.map((d, i) => h("button", { type: "button", class: "wk-d" + (i === ti ? " today" : "") + (i === sel ? " sel" : ""), "aria-pressed": String(i === sel),
@@ -1176,7 +1183,7 @@ body { overflow-x: clip }
         if (b <= a) continue;
         const top = ((Math.max(a, H0 * 60) - H0 * 60) / 30) * PX_HALF, bot = ((Math.min(b, H1 * 60) - H0 * 60) / 30) * PX_HALF;
         const hm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-        col.append(h("button", { type: "button", onclick: () => showEvent(u), class: "ev uni" + (u.kind === "test" ? " test" : ""), style: `--k:var(${u.kind === "test" ? "--red" : u.kind === "lab" ? "--k-lab" : "--k-lecture"});top:${top + 1}px;height:${Math.max(bot - top - 2, 20)}px`, title: [u.title, u.type, u.where].filter(Boolean).join("\n") },
+        col.append(h("button", { type: "button", onclick: () => showEvent(u), class: "ev uni" + (u.kind === "test" ? " test" : ""), style: `--k:${uniColor(u)};top:${top + 1}px;height:${Math.max(bot - top - 2, 20)}px`, title: [u.title, u.type, u.where].filter(Boolean).join("\n") },
           h("b", { text: (u.kind === "test" ? "Test: " : "") + str(u.title) }), h("span", { text: `${hm(a0)}–${hm(b0)}${u.where ? " · " + str(u.where) : ""}` })));
       }
       for (const s of S.slots.filter((s) => Number(s.day) === di)) {
@@ -1215,7 +1222,7 @@ body { overflow-x: clip }
   function classesToday() {
     const today = isoToday(), list = [];
     for (const u of S.uni) if (isoOf(new Date(u.start)) === today)
-      list.push({ u, s: hm(u.start), e: hm(u.end), title: str(u.title), where: str(u.where), test: u.kind === "test", c: u.kind === "test" ? "var(--red)" : u.kind === "lab" ? "var(--k-lab)" : "var(--k-lecture)" });
+      list.push({ u, s: hm(u.start), e: hm(u.end), title: str(u.title), where: str(u.where), test: u.kind === "test", c: uniColor(u) });
     for (const b of S.slots) if (+b.day === todayIdx())
       list.push({ s: str(b.start), e: str(b.end), title: str(b.title), where: str(b.where), c: `var(--k-${SLOT_KINDS.some(([k]) => k === b.kind) ? b.kind : "other"})`, slot: b });
     return list.sort((a, b) => a.s.localeCompare(b.s));
@@ -1269,7 +1276,7 @@ body { overflow-x: clip }
   // ---------- event details (like Calendar on iPhone) ----------
   function showEvent(u) {
     const a = new Date(u.start), b = new Date(u.end), iso = isoOf(a), n = daysUntil(iso);
-    const kind = u.kind === "test" ? ["Test", "var(--red)"] : u.kind === "lab" ? ["Lab", "var(--k-lab)"] : ["Lecture", "var(--k-lecture)"];
+    const kind = [u.kind === "test" ? "Test" : u.kind === "lab" ? "Lab" : "Lecture", uniColor(u)];
     const title = str(u.title) + (u.kind === "test" ? " test" : "");
     const later = S.uni.filter((x) => x.title === u.title && x.start > u.start).slice(0, 3);
     const sec = (label, ...kids) => h("div", { class: "sheet-sec" }, label ? h("p", { class: "lbl", text: label }) : null, ...kids);
@@ -1466,7 +1473,6 @@ body { overflow-x: clip }
       if (e.cancelable) e.preventDefault();
       sw.d = t.clientX - sw.x;
       sw.hist.push([e.timeStamp, t.clientX]); if (sw.hist.length > 5) sw.hist.shift();
-      if (!reduceMotion()) { sw.pane.style.transition = "none"; sw.pane.style.transform = `translateX(${sw.d}px)`; }
       return;
     }
     if (sw.mode !== "swipe") return;
@@ -1508,25 +1514,10 @@ body { overflow-x: clip }
   };
   addEventListener("touchend", endSwipe);
   addEventListener("touchcancel", endSwipe);
-  // Release on the Week day grid: past a quarter of the screen (or flicked), the
-  // day slides out at your speed and the next one slides in from the other side.
+  // Release on the Week day grid: a swipe of 50px (or a flick) changes the day at once.
   function endDaySwipe(g, v) {
-    const el = g.pane, dir = Math.sign(g.d);
-    const go = dir !== 0 && (Math.abs(g.d) > pageW() * 0.25 || (Math.abs(v) > 0.3 && Math.sign(v) === dir));
-    const clear = () => { el.style.transition = ""; el.style.transform = ""; paging = false; };
-    if (reduceMotion()) { clear(); if (go) stepDay(-dir * g.step); return; }
-    const ms = Math.round(Math.min(320, Math.max(160, (go ? pageW() - Math.abs(g.d) : Math.abs(g.d)) / Math.max(Math.abs(v), 0.9))));
-    const ease = (t) => `transform ${t}ms cubic-bezier(.25, .9, .3, 1)`;
-    paging = true;
-    el.style.transition = ease(ms); el.style.transform = go ? `translateX(${dir * pageW()}px)` : "";
-    setTimeout(() => {
-      if (!go) return clear();
-      stepDay(-dir * g.step);
-      el.style.transition = "none"; el.style.transform = `translateX(${-dir * pageW()}px)`;
-      el.getBoundingClientRect(); // commit the start position before sliding in
-      el.style.transition = ease(260); el.style.transform = "";
-      setTimeout(clear, 290);
-    }, ms + 20);
+    const dir = Math.sign(g.d);
+    if (dir && (Math.abs(g.d) > 50 || (Math.abs(v) > 0.3 && Math.sign(v) === dir))) stepDay(-dir * g.step);
   }
 
   // Phone: pull a sheet down to close it, as on iPhone. The handle and title bar
