@@ -260,6 +260,9 @@ body { padding-bottom: calc(64px + env(safe-area-inset-bottom)) !important }
 .item .sub { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; margin-top: 2px; color: var(--label-2); font-size: 13.5px; letter-spacing: -.005em }
 .item .sub .ell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .item .sub:has(.ell) { flex-wrap: nowrap }
+.mail-row { align-items: center }
+.mail-act { display: flex; align-items: center; gap: 2px; margin-right: -6px }
+.mail-act .btn { padding: 6px 10px; min-height: 32px; font-weight: 600 }
 .item .when { font-size: 13.5px; font-weight: 500; color: var(--label-2); white-space: nowrap; font-variant-numeric: tabular-nums; margin-top: 2px }
 .item .when.late { color: var(--red) } .item .when.soon { color: var(--orange) }
 .classes .item { grid-template-columns: 54px 4px 1fr; gap: 10px; cursor: default; align-items: stretch }
@@ -552,6 +555,7 @@ body { overflow-x: clip }
     week: "M4 5h16v14H4zM4 10h16M9.3 5v14M14.7 5v14",
     gear: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1",
     clock: "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z",
+    mail: "M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM3.5 7l8.5 6.5L20.5 7",
   };
   function icon(name) {
     const NS = "http://www.w3.org/2000/svg";
@@ -628,7 +632,7 @@ body { overflow-x: clip }
   const stageColor = (i) => `var(--s${Math.max(0, Math.min(8, i))})`;
 
   // ---------- state + db ----------
-  const S = { apps: [], tasks: [], slots: [], uni: [], loaded: { apps: false, tasks: false, slots: false } };
+  const S = { apps: [], tasks: [], slots: [], uni: [], mail: [], loaded: { apps: false, tasks: false, slots: false } };
   let db = null;
   function banner(msg) { const b = $("banner"); b.textContent = msg || ""; b.hidden = !msg; }
 
@@ -999,6 +1003,65 @@ body { overflow-x: clip }
     await save("apps", id, { ...rest, next: "", nextNote: "", notes: [str(a.notes), `${fmtDate(a.next) || a.next}: ${str(a.nextNote) || "next step"} done.`].filter(Boolean).join("\n"), updated: isoToday() });
   }
 
+  // ---------- from Gmail ----------
+  // The "mail" function reads recruitment emails three times a day and leaves
+  // what it found here. Each one is a suggested change to an application;
+  // nothing changes until you tap Add.
+  const INVITES = ["test", "video", "phone", "ac", "final"];
+  const sameCo = (a, b) => str(a).toLowerCase().replace(/[^a-z0-9]/g, "") === str(b).toLowerCase().replace(/[^a-z0-9]/g, "");
+  const mailApp = (m) => S.apps.find((a) => a.id === m.appId) || S.apps.find((a) => sameCo(a.company, m.company)) || null;
+  // What Add would change, or null when the app already says it (or it's too late to matter).
+  function mailChange(m) {
+    const a = mailApp(m), si = (k) => STAGE_I[k] ?? 0, note = m.label + (m.time ? ` (by ${m.time})` : "");
+    if (INVITES.includes(m.kind)) {
+      if (m.due && daysUntil(m.due) < 0) return null;
+      if (!a) return { company: m.company, stage: m.kind, outcome: "active", applied: str(m.date).slice(0, 10), next: m.due || "", nextNote: note, notes: "" };
+      const up = si(m.kind) > si(a.stage), date = m.due && a.next !== m.due;
+      if (!up && !date && out(a) === "active") return null;
+      return { ...a, stage: up ? m.kind : a.stage, outcome: "active", ...(m.due ? { next: m.due, nextNote: note } : up ? { next: "", nextNote: note } : {}) };
+    }
+    if (m.kind === "applied") {
+      if (!a) return { company: m.company, stage: "submitted", outcome: "active", applied: str(m.date).slice(0, 10), next: "", nextNote: "", notes: "" };
+      return si(a.stage) < si("submitted") ? { ...a, stage: "submitted", applied: a.applied || str(m.date).slice(0, 10) } : null;
+    }
+    if (m.kind === "offer") return a && out(a) !== "offer" ? { ...a, stage: "offer", outcome: "offer" } : null;
+    if (m.kind === "rejected" || m.kind === "expired") return a && out(a) === "active" ? { ...a, outcome: m.kind, next: "", nextNote: "" } : null;
+    if (m.kind === "done") return a && a.next ? { ...a, next: "", nextNote: "", notes: [str(a.notes), `${fmtDate(a.next) || a.next}: ${str(a.nextNote) || "next step"} done.`].filter(Boolean).join("\n") } : null;
+    return null;
+  }
+  const mailPending = () => S.mail.filter((m) => m.id !== "_status" && m.status === "new" && mailChange(m))
+    .sort((a, b) => str(a.due || "9").localeCompare(str(b.due || "9")) || str(b.date).localeCompare(str(a.date)));
+  const mailRaw = (m) => { const { id, ...rest } = m; return rest; };
+  async function addMail(m) {
+    const change = mailChange(m); if (!change) return;
+    const before = mailApp(m), { id: _, ...data } = change, appId = before ? before.id : (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36));
+    await save("apps", appId, { ...data, updated: isoToday() });
+    await save("mail", m.id, { ...mailRaw(m), status: "applied", appId });
+    toast(`${str(m.company)}: ${before ? "updated" : "added"}`, async () => {
+      if (before) { const { id, ...rest } = before; await save("apps", id, rest); } else await remove("apps", appId);
+      await save("mail", m.id, { ...mailRaw(m), status: "new" });
+    });
+  }
+  function dismissMail(m) {
+    save("mail", m.id, { ...mailRaw(m), status: "dismissed" });
+    toast("Dismissed", () => save("mail", m.id, { ...mailRaw(m), status: "new" }));
+  }
+  function mailRow(m) {
+    const a = mailApp(m);
+    const what = m.kind === "applied" ? (a ? "Mark as submitted" : "New application") : m.kind === "done" ? `Done: ${str(a?.nextNote) || "step"}` : m.label;
+    const when = m.due ? (m.time ? `${fmtDate(m.due)}, ${m.time}` : fmtDate(m.due)) : "";
+    const row = h("div", { class: "item mail-row" },
+      h("span", { class: "glyph", style: `--c:${m.kind === "rejected" || m.kind === "expired" ? "var(--label-3)" : "var(--accent-text)"}` }, icon("mail")),
+      h("div", { style: "min-width:0" }, h("div", { class: "t", text: `${str(m.company)}: ${what}` }),
+        h("div", { class: "sub" }, h("span", { class: "ell", text: [when && `Due ${when}`, str(m.subject)].filter(Boolean).join(" · ") }))),
+      h("div", { class: "mail-act" },
+        h("button", { type: "button", class: "btn plain", text: "Add", onclick: (e) => { e.stopPropagation(); addMail(m); } }),
+        h("button", { type: "button", class: "mini", "aria-label": "Dismiss", onclick: (e) => { e.stopPropagation(); dismissMail(m); } }, icon("x"))));
+    const link = safeUrl(m.link);
+    if (link) row.addEventListener("click", () => window.open(link, "_blank", "noopener"));
+    return row;
+  }
+
   // "Email supervisor tomorrow #fyp" -> title, due date, category.
   const WD = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"], MO = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
   const CAT_WORDS = { fyp: "fyp", project: "fyp", uni: "university", university: "university", app: "applications", apps: "applications", applications: "applications", job: "applications", personal: "personal", me: "personal", other: "other" };
@@ -1250,7 +1313,11 @@ body { overflow-x: clip }
     const sec = (title, list, hc) => list.length ? h("div", { class: "section", style: "gap:8px" },
       h("div", { class: "agenda-h", style: hc ? `--hc:${hc}` : null }, h("h2", { text: title }), h("span", { text: String(list.length) })),
       h("div", { class: "group" }, list.map(agendaRow))) : null;
-    const groups = [sec("Overdue", late, "var(--red)"), sec("Today", now), sec("Tomorrow", tmw), sec("Next 7 Days", wk)].filter(Boolean);
+    const mail = mailPending();
+    const fromMail = mail.length ? h("div", { class: "section", style: "gap:8px" },
+      h("div", { class: "agenda-h" }, h("h2", { text: "From Gmail" }), h("span", { text: String(mail.length) })),
+      h("div", { class: "group" }, mail.map(mailRow))) : null;
+    const groups = [fromMail, sec("Overdue", late, "var(--red)"), sec("Today", now), sec("Tomorrow", tmw), sec("Next 7 Days", wk)].filter(Boolean);
     $("agenda").replaceChildren(...(groups.length ? groups : [h("div", { class: "group calm" },
       loading ? "Loading…" : [h("b", { text: "You're all caught up" }), "Nothing is due in the next 7 days."])]));
 
@@ -1350,6 +1417,10 @@ body { overflow-x: clip }
       h("div", { class: "sheet-h" }, h("span"), h("h2", { id: "dlg-title", text: "Settings" }), h("button", { type: "submit", class: "btn plain r", style: "font-weight:700", text: "Done" })),
       h("div", { class: "sheet-body" },
         h("div", {}, h("div", { class: "group" }, h("label", { class: "set-row", for: "push-sw" }, "Daily Reminders", sw), test), note),
+        (() => { const st = S.mail.find((m) => m.id === "_status"), at = st && new Date(st.checked);
+          const when = at && !isNaN(at) ? (isoOf(at) === isoToday() ? "Today, " : fmtDate(isoOf(at)) + ", ") + at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "Not set up";
+          return h("div", {}, h("div", { class: "group" }, h("div", { class: "set-row" }, h("span", { text: "Gmail" }), h("span", { class: "ev-val", text: at ? "Checked " + when : when }))),
+            h("p", { class: "set-note", text: "Recruitment emails are checked at about 7:00, 12:00 and 18:00. New steps, deadlines and outcomes appear on Today for you to add." })); })(),
         h("div", {}, h("div", { class: "group" }, out), h("p", { class: "set-note", text: "Light and dark appearance follow your device." + (matchMedia("(pointer: fine)").matches ? " Shortcuts: 1–4 switch sections, N adds an item, comma opens Settings." : " Swipe left or right to move between sections.") }))));
     presentSheet();
     show();
@@ -1571,6 +1642,7 @@ body { overflow-x: clip }
     if (!db) { banner("Saving isn't available right now. Reload the page to try again."); S.loaded = { apps: true, tasks: true, slots: true }; render(); return; }
     await db.ready; // signed in; the loading timers start only after this
     subscribe("apps"); subscribe("tasks"); subscribe("slots");
+    db.collection("mail").onSnapshot((snap) => { S.mail = snap.docs.map((d) => ({ id: d.id, ...d.data() })); render(); }, () => {});
     const loadUni = async () => { if (db.timetable) { S.uni = await db.timetable(); render(); } };
     loadUni();
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") loadUni(); });

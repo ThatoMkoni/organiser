@@ -37,6 +37,16 @@ async function itemsFor(admin: SupabaseClient<any>, userId: string, tests: Item[
     const n = daysBetween(today, a.next);
     if (n <= SOON) items.push({ n, date: a.next, head: `${a.company} · ${a.nextNote || "next step"}` });
   }
+  // Invitations found in Gmail that you haven't added yet: exactly the kind of
+  // deadline that gets missed, so they count too.
+  const { data: mail } = await admin.from("mail").select("id, data").eq("user_id", userId);
+  const nextOf = new Map((apps || []).map((r: { data: { company?: string; next?: string } }) => [String(r.data.company || "").toLowerCase(), r.data.next]));
+  for (const { id, data: e } of mail || []) {
+    if (id === "_status" || e.status !== "new" || !["test", "video", "phone", "ac", "final"].includes(e.kind) || !/^\d{4}-\d\d-\d\d$/.test(e.due || "")) continue;
+    if (nextOf.get(String(e.company || "").toLowerCase()) === e.due) continue; // already on the application
+    const n = daysBetween(today, e.due);
+    if (n >= 0 && n <= SOON) items.push({ n, date: e.due, head: `${e.company} · ${e.label}${e.time ? " by " + e.time : ""} (from Gmail)` });
+  }
   const { data: tasks } = await admin.from("tasks").select("data").eq("user_id", userId);
   for (const { data: t } of tasks || []) {
     if (t.col === "done" || !/^\d{4}-\d\d-\d\d$/.test(t.due || "")) continue;
