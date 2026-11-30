@@ -310,6 +310,12 @@ body { padding-bottom: calc(64px + env(safe-area-inset-bottom)) !important }
 .toast button { border: 0; background: none; color: var(--accent); font-weight: 700; font-size: 15px; padding: 6px 8px; cursor: pointer; flex: none; filter: brightness(1.25) }
 @media (min-width: 900px) { .toast { bottom: 24px; left: calc(50% + var(--side-w) / 2) } }
 
+/* Week: navigation and the phone's day strip (Calendar on iPhone) */
+.wk-nav { display: flex; align-items: center; gap: 8px }
+.wk-nav .mini { width: 32px; height: 32px; position: relative } .wk-nav .mini::after { content: ""; position: absolute; inset: -6px }
+.wk-nav .mini .ico { width: 18px; height: 18px }
+.wk-strip { display: none }
+
 /* Sheet */
 dialog { border: 0; padding: 0; background: var(--bg); color: var(--label); border-radius: 16px; width: min(560px, calc(100vw - 32px)); max-height: min(86vh, 820px); box-shadow: var(--sheet-shadow);
   opacity: 0; transform: translateY(12px) scale(.97); transition: opacity .22s ease-out, transform .32s cubic-bezier(.2, .9, .25, 1), overlay .32s allow-discrete, display .32s allow-discrete }
@@ -353,6 +359,18 @@ dialog.in::backdrop { background: rgba(0, 0, 0, .32) }
   .title h1 { font-size: 30px }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .smart { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+  .legend#legend { display: none }
+  .wk-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: -6px -6px 0 }
+  .wk-d { border: 0; background: none; padding: 4px 0; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; color: var(--label); min-height: 44px }
+  .wk-d span { font-size: 11px; font-weight: 600; color: var(--label-2) }
+  .wk-d b { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 19px; font-weight: 500; font-variant-numeric: tabular-nums; transition: background-color .15s }
+  .wk-d.today b { color: var(--today); font-weight: 600 }
+  .wk-d.sel b { background: var(--label); color: var(--bg); font-weight: 600 }
+  .wk-d.sel.today b { background: var(--today); color: #fff }
+  .wk-d i { width: 5px; height: 5px; border-radius: 50%; background: var(--label-3) }
+  .cal { overflow: visible; scroll-snap-type: none }
+  .cal-grid { grid-template-columns: 52px 1fr; min-width: 0 }
+  .ev { left: 4px; right: 6px; font-size: 13px; padding: 5px 8px }
   .board { scroll-snap-type: x mandatory; gap: 12px }
   .col { flex-basis: calc(100% - 28px) }
   .col:only-child { flex-basis: 100% } /* one list (e.g. Closed): no need to peek at a next column */
@@ -452,9 +470,12 @@ body { overflow-x: clip }
   </section>
 
   <section id="v-week" class="view section" hidden>
-    <div class="section-h"><h2 id="week-label">This Week</h2><div class="legend" id="legend"></div></div>
+    <div class="section-h"><h2 id="week-label">This Week</h2>
+      <div class="wk-nav"><button class="btn plain" id="wk-today" type="button" hidden>Today</button><button class="mini" id="wk-prev" type="button" aria-label="Previous week"></button><button class="mini" id="wk-next" type="button" aria-label="Next week"></button></div></div>
+    <div class="legend" id="legend"></div>
+    <div class="wk-strip" id="wk-strip" role="group" aria-label="Days"></div>
     <div class="cal" id="cal"><div class="cal-grid" id="tt"></div></div>
-    <p class="hint">Click an empty time to add a block. Blocks repeat every week.</p>
+    <p class="hint">Tap an empty time to add a block. Blocks repeat every week.</p>
   </section>
 </div>
 
@@ -991,7 +1012,7 @@ body { overflow-x: clip }
       const inCol = S.tasks.concat(k === "todo" ? auto : []).filter((t) => (t.col || "todo") === k).sort((a, b) => str(a.due || "9999").localeCompare(str(b.due || "9999")));
       const folded = k === "done" && store.get("org.showDone") !== "1";
       const quick = k === "done" ? null : quickAdd(k, n);
-      const head = h("div", { class: "col-h" }, h("span", { class: "sw", style: `background:${TASK_SW[k]}` }), n, colAlert(inCol.map(taskAttn).filter(Boolean)), h("span", { class: "n", text: String(inCol.length) }),
+      const head = h("div", { class: "col-h" }, h("span", { class: "sw", style: `background:${TASK_SW[k]}` }), n, colAlert(inCol.map(taskAttn).filter(Boolean)), k === "done" ? h("span", { class: "n", text: String(inCol.length) }) : h("span", { class: "n" }),
         k === "done" && inCol.length ? h("button", { type: "button", class: "btn plain fold", "aria-expanded": String(!folded), text: folded ? "Show" : "Hide",
           onclick: () => { store.set("org.showDone", folded ? "1" : "0"); renderTasks(); } }) : null,
         k === "done" ? (inCol.length ? clearBtn : null) : h("button", { type: "button", class: "col-add", "aria-label": `Add a task to ${n}`, onclick: () => quick.open() }, icon("plus")));
@@ -1058,20 +1079,32 @@ body { overflow-x: clip }
   }
   $("legend").replaceChildren(...SLOT_KINDS.map(([k, n]) => h("span", {}, h("i", { style: `--k:var(--k-${k})` }), n)));
   const todayIdx = () => (new Date().getDay() + 6) % 7;
+  // Which week (0 = this one) and, on a phone, which day of it is showing.
+  let weekOff = 0, selDay = null;
+  const phoneCal = matchMedia("(max-width: 640px)");
+  phoneCal.addEventListener("change", () => renderWeek());
   function renderWeek() {
-    const now = new Date(), ti = todayIdx();
-    const monday = new Date(now); monday.setHours(0, 0, 0, 0); monday.setDate(now.getDate() - ti);
+    const now = new Date(), ti = weekOff === 0 ? todayIdx() : -1;
+    const monday = new Date(now); monday.setHours(0, 0, 0, 0); monday.setDate(now.getDate() - todayIdx() + weekOff * 7);
     const sunday = new Date(monday); sunday.setDate(monday.getDate() + 6);
     const f = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-    $("week-label").textContent = `${f(monday)} – ${f(sunday)}`;
+    $("week-label").textContent = weekOff === 0 ? "This Week" : weekOff === 1 ? "Next Week" : weekOff === -1 ? "Last Week" : `${f(monday)} – ${f(sunday)}`;
+    const sel = selDay ?? (ti >= 0 ? ti : 0);
+    $("wk-today").hidden = weekOff === 0 && (selDay == null || selDay === ti);
+    const dateOf = (i) => { const d = new Date(monday); d.setDate(monday.getDate() + i); return d; };
+    const busy = (i) => { const k = isoOf(dateOf(i)); return S.uni.some((u) => isoOf(new Date(u.start)) === k) || S.slots.some((s) => Number(s.day) === i); };
+    $("wk-strip").replaceChildren(...DAYS.map((d, i) => h("button", { type: "button", class: "wk-d" + (i === ti ? " today" : "") + (i === sel ? " sel" : ""), "aria-pressed": String(i === sel),
+      "aria-label": dateOf(i).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }), onclick: () => { selDay = i; renderWeek(); } },
+      h("span", { text: d[0] }), h("b", { text: String(dateOf(i).getDate()) }), h("i", { style: busy(i) ? "" : "visibility:hidden" }))));
+    const shown = phoneCal.matches ? [sel] : [0, 1, 2, 3, 4, 5, 6];
     const height = (H1 - H0) * 2 * PX_HALF;
-    const kids = [h("div", { class: "cal-corner" })];
-    DAYS.forEach((d, i) => { const dt = new Date(monday); dt.setDate(monday.getDate() + i); kids.push(h("div", { class: "cal-h" + (i === ti ? " today" : "") }, h("span", { text: d }), h("b", { text: String(dt.getDate()) }))); });
+    const kids = phoneCal.matches ? [] : [h("div", { class: "cal-corner" })];
+    if (!phoneCal.matches) DAYS.forEach((d, i) => { kids.push(h("div", { class: "cal-h" + (i === ti ? " today" : "") }, h("span", { text: d }), h("b", { text: String(dateOf(i).getDate()) }))); });
     const hours = h("div", { class: "hours", style: `height:${height}px` });
     for (let hr = H0 + 1; hr < H1; hr++) hours.append(h("span", { style: `top:${(hr - H0) * 2 * PX_HALF}px`, text: `${pad(hr)}:00` }));
     kids.push(hours);
     const nowMin = now.getHours() * 60 + now.getMinutes();
-    DAYS.forEach((_, di) => {
+    shown.forEach((di) => {
       const col = h("div", { class: "day", style: `height:${height}px`, "aria-label": DAYS[di] });
       col.addEventListener("click", (e) => {
         if (e.target !== col) return;
@@ -1248,6 +1281,7 @@ body { overflow-x: clip }
     if (v !== view) scrollTo(0, 0);
     if (dlg.open) closeSheet();
     view = v;
+    if (!paging) settleViews();
     for (const name of VIEWS) $("v-" + name).hidden = name !== v;
     document.querySelectorAll(".tabs a").forEach((a) => { if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     $("view-title").textContent = TITLES[v];
@@ -1260,6 +1294,10 @@ body { overflow-x: clip }
   $("subtitle").textContent = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
   $("add").append(icon("plus"));
   $("settings").append(icon("gear"));
+  $("wk-prev").append(icon("left")); $("wk-next").append(icon("right"));
+  $("wk-prev").addEventListener("click", () => { weekOff--; selDay = null; renderWeek(); });
+  $("wk-next").addEventListener("click", () => { weekOff++; selDay = null; renderWeek(); });
+  $("wk-today").addEventListener("click", () => { weekOff = 0; selDay = null; renderWeek(); });
   $("settings").addEventListener("click", openSettings);
   document.querySelectorAll(".tabs a[data-view]").forEach((a) => {
     a.dataset.label = a.textContent.trim();
@@ -1285,19 +1323,25 @@ body { overflow-x: clip }
     }
     return false;
   }
+  const VIEW_CSS = {};
+  for (const name of VIEWS) VIEW_CSS[name] = $("v-" + name).getAttribute("style") || "";
+  // Put every section back to its resting state (also heals a swipe that never ended).
+  function settleViews() { for (const name of VIEWS) $("v-" + name).setAttribute("style", VIEW_CSS[name]); }
   function showPeer(name) { // lay the neighbouring section out beside the current one
     const cur = $("v-" + view), el = $("v-" + name);
-    el.dataset.css = el.getAttribute("style") || "";
     el.hidden = false;
     Object.assign(el.style, { position: "absolute", top: cur.offsetTop + scrollY + "px", left: cur.offsetLeft + "px", width: cur.offsetWidth + "px" });
     return el;
   }
-  function dropPeer(el) { if (!el) return; el.hidden = true; el.setAttribute("style", el.dataset.css || ""); }
+  function dropPeer(el) { if (!el) return; el.hidden = true; el.setAttribute("style", VIEW_CSS[el.id.slice(2)]); }
   let sw = null, paging = false;
   addEventListener("touchstart", (e) => {
     sw = null;
     if (paging || e.touches.length !== 1 || dlg.open || tDrag || matchMedia("(min-width: 900px)").matches) return;
+    settleViews(); for (const name of VIEWS) $("v-" + name).hidden = name !== view;
     if (e.target.closest("input, textarea, select, .tabs, .toast")) return;
+    e.target.addEventListener("touchend", endSwipe, { once: true });
+    e.target.addEventListener("touchcancel", endSwipe, { once: true });
     const t = e.touches[0];
     sw = { x: t.clientX, y: t.clientY, target: e.target, mode: null, d: 0, dir: 0, peer: null, hist: [[e.timeStamp, t.clientX]] };
   }, { passive: true });
@@ -1331,10 +1375,9 @@ body { overflow-x: clip }
     const v = (x1 - x0) / Math.max(1, t1 - t0); // px per ms
     const go = !!g.next && (Math.abs(g.d) > pageW() * 0.28 || (Math.abs(v) > 0.3 && Math.sign(v) === g.dir));
     const finish = () => {
-      g.cur.style.transition = g.cur.style.transform = "";
-      dropPeer(g.peer);
-      if (go) { location.hash = g.next; route(); }
       paging = false;
+      dropPeer(g.peer); settleViews();
+      if (go) { location.hash = g.next; route(); }
     };
     if (reduceMotion()) return finish();
     const from = g.next ? g.d : rubber(g.d), to = go ? g.dir * pageW() : 0;
