@@ -188,9 +188,14 @@ button.tile[aria-pressed="true"] > span:last-child { color: var(--accent-text) }
 .day { position: relative; border-left: .5px solid var(--sep); cursor: copy;
   background-image: repeating-linear-gradient(to bottom, var(--sep) 0 .5px, transparent .5px 48px) }
 @media (hover: hover) { .day:hover { background-color: color-mix(in srgb, var(--fill) 50%, transparent) } }
-.ev { position: absolute; left: 3px; right: 4px; border-radius: 6px; padding: 4px 7px; overflow: hidden; cursor: pointer; border: 0; text-align: left; font-size: 12px; line-height: 1.25; letter-spacing: 0;
+.ev { position: absolute; left: 3px; right: 4px; border-radius: 6px; padding: 4px 7px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-start; cursor: pointer; border: 0; text-align: left; font-size: 12px; line-height: 1.25; letter-spacing: 0;
   background: color-mix(in srgb, var(--k) 16%, var(--surface)); color: color-mix(in srgb, var(--k) 62%, var(--label)); border-left: 3px solid var(--k) }
-.ev b { display: block; font-weight: 600; overflow-wrap: anywhere }
+/* The title gives up lines before the time does, so a short block still shows when it is. */
+.ev b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, 3); overflow: hidden; flex-shrink: 0; font-weight: 600; overflow-wrap: anywhere }
+/* Too short for two lines (a 30-minute block): title and time share one line, as in Calendar. */
+.ev.short { flex-direction: row; align-items: baseline; gap: 6px; padding-block: 2px }
+.ev.short b { flex: 0 1 auto; min-width: 0 }
+.ev.short span { flex-shrink: 0; white-space: nowrap }
 .ev.test { box-shadow: 0 0 0 2px var(--red) }
 .ev span { font-variant-numeric: tabular-nums }
 .now-line { position: absolute; left: -4px; right: 0; height: 2px; background: var(--today); z-index: 1; pointer-events: none }
@@ -1304,7 +1309,7 @@ body { overflow-x: clip }
         const hr = Math.min(H1 - 1, H0 + Math.floor(e.offsetY / (PX_HALF * 2)));
         editSlot(null, { date: isoOf(dateOf(di)), start: `${pad(hr)}:00`, end: `${pad(hr + 1)}:00`, kind: "study" });
       });
-      const placed = [], place = (a, b, el) => { col.append(el); placed.push({ a, b, el }); };
+      const placed = [], place = (a, b, el) => { const tall = parseFloat(el.style.height); el.style.setProperty("--lines", Math.max(1, Math.floor((tall - 23) / 15))); el.classList.toggle("short", tall < 38); col.append(el); placed.push({ a, b, el }); };
       const dayStart = new Date(monday); dayStart.setDate(monday.getDate() + di);
       const dayKey = isoOf(dayStart);
       for (const u of S.uni) {
