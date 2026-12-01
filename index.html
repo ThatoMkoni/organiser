@@ -1077,7 +1077,7 @@ body { overflow-x: clip }
   }
 
   // ---------- from Gmail ----------
-  // The "mail" function reads recruitment emails three times a day and leaves
+  // The "mail" function reads recruitment emails four times a day and leaves
   // what it found here. Each one is a suggested change to an application;
   // nothing changes until you tap Add.
   const INVITES = ["started", "test", "video", "phone", "ac", "final"];
@@ -1549,7 +1549,7 @@ body { overflow-x: clip }
         (() => { const st = S.mail.find((m) => m.id === "_status"), at = st && new Date(st.checked);
           const when = at && !isNaN(at) ? (isoOf(at) === isoToday() ? "Today, " : fmtDate(isoOf(at)) + ", ") + at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "Not set up";
           return h("div", {}, h("div", { class: "group" }, h("div", { class: "set-row" }, h("span", { text: "Gmail" }), h("span", { class: "ev-val", text: at ? "Checked " + when : when }))),
-            h("p", { class: "set-note", text: "Recruitment emails are checked at about 7:00, 12:00 and 18:00. New steps, deadlines and outcomes appear on Today for you to add." })); })(),
+            h("p", { class: "set-note", text: "Recruitment emails are checked at about 7:00, 10:00, 12:00 and 18:00. New steps, deadlines and outcomes appear on Today for you to add." })); })(),
         h("div", {}, h("div", { class: "group" }, out), h("p", { class: "set-note", text: "Light and dark appearance follow your device." + (matchMedia("(pointer: fine)").matches ? " Shortcuts: 1–4 switch sections, N adds an item, comma opens Settings." : " Swipe left or right to move between sections.") }))));
     presentSheet();
     show();

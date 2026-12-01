@@ -1,5 +1,5 @@
 // Organiser Gmail sync. Runs inside your own Google account (Google Apps
-// Script), so no Gmail password or Google token ever leaves Google. Three
+// Script), so no Gmail password or Google token ever leaves Google. Four
 // times a day it finds recent recruitment emails and sends them to the
 // Organiser's "mail" function, which works out what each one means (a new
 // online test and its deadline, an interview, a rejection) and shows it on
@@ -16,7 +16,9 @@
 // "backfill" sends the last 3 weeks once; "sync" is what the schedule runs.
 
 const ENDPOINT = "https://ybquloeeqtrvqwqsqdpy.supabase.co/functions/v1/mail";
-const HOURS = [7, 12, 18]; // roughly when it runs each day (Google picks the minute)
+// Each run starts some time in that hour (Google picks the minute). 10 catches the
+// emails that land between 9 and 10, one of the busiest times.
+const HOURS = [7, 10, 12, 18];
 
 // Only likely recruitment emails are sent: not your sent mail, chats, social or promotions.
 const QUERY = "-in:sent -in:chats -category:social -category:promotions " +
