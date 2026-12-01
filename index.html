@@ -1356,7 +1356,7 @@ body { overflow-x: clip }
         if (a == null || b == null || b <= a) continue;
         const top = ((Math.max(a, H0 * 60) - H0 * 60) / 30) * PX_HALF, bot = ((Math.min(b, H1 * 60) - H0 * 60) / 30) * PX_HALF;
         const kind = SLOT_KINDS.some(([k]) => k === s.kind) ? s.kind : "other";
-        place(a, b, h("button", { type: "button", class: "ev", style: `--k:var(--k-${kind});top:${top + 1}px;height:${Math.max(bot - top - 2, 20)}px`, onclick: () => editSlot(s, null, dayKey) },
+        place(a, b, h("button", { type: "button", class: "ev", style: `--k:var(--k-${kind});top:${top + 1}px;height:${Math.max(bot - top - 2, 20)}px`, onclick: () => showSlot(s, dayKey) },
           h("b", { text: str(s.title) }), h("span", { text: `${str(s.start)}–${str(s.end)}${s.where ? " · " + str(s.where) : ""}` })));
       }
       sideBySide(placed);
@@ -1438,17 +1438,30 @@ body { overflow-x: clip }
           h("div", { class: "time" }, c.s, h("span", { text: c.e })), h("i", { class: "bar-c", style: `--c:${c.c}` }),
           h("div", { style: "min-width:0" }, h("div", { class: "t", text: c.test ? c.title + " test" : c.title }), c.where ? h("div", { class: "sub", text: c.where }) : null));
         row.style.cursor = "pointer";
-        row.addEventListener("click", () => (c.slot ? editSlot(c.slot, null, isoToday()) : showEvent(c.u)));
+        row.addEventListener("click", () => (c.slot ? showSlot(c.slot, isoToday()) : showEvent(c.u)));
         return row;
       }) : h("div", { class: "calm", text: S.uni.length || S.slots.length ? "Nothing planned today." : "Loading timetable…" }))));
   }
 
   // ---------- event details (like Calendar on iPhone) ----------
+  // Your own block, shown exactly like a timetable class (one layout for every
+  // event, as in Calendar on iPhone), with Edit and Delete inside.
+  // `on` is the date it was opened from (for a weekly block, that week's day).
+  const slotEvent = (s, iso) => ({ slot: s, title: s.title, where: s.where, start: `${iso}T${s.start}:00`, end: `${iso}T${s.end}:00` });
+  function showSlot(s, on) { showEvent(slotEvent(s, isIso(s.date) ? s.date : on || isoToday())); }
   function showEvent(u) {
-    const a = new Date(u.start), b = new Date(u.end), iso = isoOf(a), n = daysUntil(iso);
-    const kind = [u.kind === "test" ? "Test" : u.kind === "lab" ? "Lab" : "Lecture", uniColor(u)];
+    const a = new Date(u.start), b = new Date(u.end), iso = isoOf(a), n = daysUntil(iso), s = u.slot;
+    const sk = s && (SLOT_KINDS.find(([k]) => k === s.kind) || SLOT_KINDS[SLOT_KINDS.length - 1]);
+    const kind = s ? [sk[1], `var(--k-${sk[0]})`] : [u.kind === "test" ? "Test" : u.kind === "lab" ? "Lab" : "Lecture", uniColor(u)];
     const title = str(u.title) + (u.kind === "test" ? " test" : "");
-    const later = S.uni.filter((x) => x.title === u.title && x.start > u.start).slice(0, 3);
+    const weekly = s && !isIso(s.date);
+    const later = !s ? S.uni.filter((x) => x.title === u.title && x.start > u.start).slice(0, 3)
+      : !weekly ? [] : [1, 2, 3].map((k) => isoOf(new Date(a.getFullYear(), a.getMonth(), a.getDate() + 7 * k)))
+        .filter((d) => !(isIso(s.until) && d > s.until)).map((d) => slotEvent(s, d));
+    const del = s && h("button", { type: "button", class: "set-row red", text: "Delete Event", onclick: async () => {
+      if (!del.classList.contains("armed")) { del.classList.add("armed"); del.textContent = "Tap Again to Delete"; return; }
+      if (await remove("slots", s.id)) closeSheet();
+    } });
     const sec = (label, ...kids) => h("div", { class: "sheet-sec" }, label ? h("p", { class: "lbl", text: label }) : null, ...kids);
     const row = (label, value) => h("div", { class: "set-row" }, h("span", { text: label }), value);
     const dayBefore = isoOf(new Date(a.getFullYear(), a.getMonth(), a.getDate() - 1));
@@ -1479,14 +1492,17 @@ body { overflow-x: clip }
         h("div", { class: "group" }, tl),
         sec("Options", h("div", { class: "group" },
           row("Calendar", h("span", { class: "ev-cal" }, h("i", { style: `background:${kind[1]}` }), kind[0])),
+          s ? row("Repeat", h("span", { class: "ev-val", text: weekly ? "Every Week" + (isIso(s.until) ? `, until ${fmtDate(s.until)}` : "") : "Never" })) : null,
           u.type && u.type.toLowerCase() !== kind[0].toLowerCase() ? row("Type", h("span", { class: "ev-val", text: str(u.type) })) : null)),
         u.details ? sec("Details", h("div", { class: "group" }, h("p", { class: "ev-notes", text: str(u.details) }))) : null,
         later.length ? sec("Next Sessions", h("div", { class: "group" }, later.map((x) => h("button", { type: "button", class: "set-row", onclick: () => showEvent(x) },
           h("span", { text: new Date(x.start).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) }),
           h("span", { class: "ev-val", text: `${hm(x.start)}–${hm(x.end)}` }))))) : null,
         h("div", { class: "group" },
+          s ? h("button", { type: "button", class: "set-row blue", onclick: () => editSlot(s, null, iso) }, "Edit Event") : null,
           h("button", { type: "button", class: "set-row blue", onclick: addTask }, u.kind === "test" ? "Add Revision Task" : "Add Task"),
-          view !== "week" ? h("button", { type: "button", class: "set-row blue", onclick: () => { closeSheet(); showDay(iso); } }, "Show in Week") : null)));
+          view !== "week" ? h("button", { type: "button", class: "set-row blue", onclick: () => { closeSheet(); showDay(iso); } }, "Show in Week") : null),
+        del ? h("div", { class: "group" }, del) : null));
     presentSheet();
     form.querySelector(".sheet-body").scrollTop = 0;
   }
