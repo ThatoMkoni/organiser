@@ -1107,6 +1107,10 @@ body { overflow-x: clip }
     }
     if (m.kind === "offer") return a && out(a) !== "offer" ? { ...a, stage: "offer", outcome: "offer" } : null;
     if (m.kind === "rejected" || m.kind === "expired") return a && out(a) === "active" ? { ...a, outcome: m.kind, next: "", nextNote: "" } : null;
+    if (m.kind === "review") { // progress with nothing to do yet: a dated note, stage unchanged
+      const line = `${fmtDate(day) || day}: ${m.label}.`;
+      return a && out(a) === "active" && !str(a.notes).includes(line) ? { ...a, notes: [str(a.notes), line].filter(Boolean).join("\n") } : null;
+    }
     if (m.kind === "done") return a && a.next ? { ...a, next: "", nextNote: "", notes: [str(a.notes), `${fmtDate(a.next) || a.next}: ${str(a.nextNote) || "next step"} done.`].filter(Boolean).join("\n") } : null;
     return null;
   }

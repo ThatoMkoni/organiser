@@ -6,14 +6,14 @@
 
 export type Mail = { id: string; thread?: string; from: string; name?: string; subject: string; date: string; body: string };
 export type App = { id: string; company: string; stage?: string; outcome?: string; updated?: string };
-export type Kind = "started" | "applied" | "test" | "video" | "phone" | "ac" | "final" | "offer" | "rejected" | "expired" | "done";
+export type Kind = "started" | "applied" | "review" | "test" | "video" | "phone" | "ac" | "final" | "offer" | "rejected" | "expired" | "done";
 export type MailEvent = {
   kind: Kind; label: string; company: string; appId: string | null;
   due: string; time: string; subject: string; from: string; date: string; link: string;
 };
 
 const LABEL: Record<Kind, string> = {
-  started: "Finish application", applied: "Application received", test: "Online assessment", video: "Video interview", phone: "Phone interview",
+  started: "Finish application", applied: "Application received", review: "Passed first review", test: "Online assessment", video: "Video interview", phone: "Phone interview",
   ac: "Assessment centre", final: "Final interview", offer: "Offer", rejected: "Rejected", expired: "Expired", done: "Step submitted",
 };
 
@@ -37,6 +37,11 @@ const STAGES: [Kind, RegExp][] = [
   ["test", /online assessment|online test|candidate assessment|immersive assessment|job insight|complete (your|the) assessment|digital assessments?|psychometric|situational judg|game-based|numerical reasoning|verbal reasoning|invite to .*assessment|assessment invitation/i],
 ];
 const INVITE = /invit|next step|next stage|complete|shortlisted|progress/i;
+// Through the first sift, now with the hiring team: progress, but nothing to do yet.
+// Such emails often describe later steps ("we may invite you to an assessment"), so
+// this wins over those unless the email asks you to complete something now.
+const REVIEW = /passed (our|the) [\w’' ]{0,30}?(initial|first) (review|screen\w*|sift)|(passed|forwarded|shared|sent) (on)?to (the|our) hiring (team|manager)|being reviewed by (the|our) hiring (team|manager)/i;
+const ACT_NOW = /please complete|complete (your|the|this) |within \d+ (calendar |working |business )?days/i;
 
 const NUM: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fourteen: 14, fifteen: 15, twenty: 20 };
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -132,7 +137,8 @@ export function classify(m: Mail, apps: App[]): MailEvent | null {
   else kind = STAGES.find(([, re]) => re.test(subject))?.[0] ?? null;
   if (!kind) { // a generic subject ("Your application", "Next steps"): look at the start of the email
     const start = (m.body || "").slice(0, 1200);
-    if (INVITE.test(start)) kind = STAGES.find(([, re]) => re.test(start))?.[0] ?? null;
+    if (REVIEW.test(text) && !ACT_NOW.test(start)) kind = "review";
+    if (!kind && INVITE.test(start)) kind = STAGES.find(([, re]) => re.test(start))?.[0] ?? null;
     if (!kind && APPLIED.test(text)) kind = "applied";
   }
   if (!kind) return null;
