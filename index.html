@@ -26,7 +26,7 @@
   --orange: #a95300; --orange-tint: rgba(255, 149, 0, .16);
   --green: #1f7a37; --green-tint: rgba(52, 199, 89, .16);
   --s0: #8e8e93; --s1: #5856d6; --s2: #007aff; --s3: #32ade6; --s4: #30b0c7; --s5: #af52de; --s6: #ff9500; --s7: #ff2d55; --s8: #34c759;
-  --k-lecture: #007aff; --k-lab: #af52de; --k-study: #34c759; --k-work: #ff9500; --k-other: #8e8e93;
+  --k-lecture: #007aff; --k-lab: #af52de; --k-study: #34c759; --k-work: #ff9500; --k-other: #8e8e93; --k-deadline: #ff3b30;
   --today: #ff3b30;
   --shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 4px 14px rgba(0, 0, 0, .04);
   --sheet-shadow: 0 10px 40px rgba(0, 0, 0, .18);
@@ -45,7 +45,7 @@
   --orange: #ffb340; --orange-tint: rgba(255, 159, 10, .2);
   --green: #4cd964; --green-tint: rgba(48, 209, 88, .2);
   --s0: #98989d; --s1: #7d7aff; --s2: #0a84ff; --s3: #64d2ff; --s4: #40c8e0; --s5: #bf5af2; --s6: #ff9f0a; --s7: #ff375f; --s8: #30d158;
-  --k-lecture: #0a84ff; --k-lab: #bf5af2; --k-study: #30d158; --k-work: #ff9f0a; --k-other: #98989d;
+  --k-lecture: #0a84ff; --k-lab: #bf5af2; --k-study: #30d158; --k-work: #ff9f0a; --k-other: #98989d; --k-deadline: #ff453a;
   --today: #ff453a;
   --shadow: 0 0 0 1px rgba(255, 255, 255, .04);
   --sheet-shadow: 0 10px 40px rgba(0, 0, 0, .6);
@@ -493,7 +493,7 @@ body { overflow-x: clip }
     <div class="legend" id="legend"></div>
     <div class="wk-strip" id="wk-strip" role="group" aria-label="Days"></div>
     <div class="cal" id="cal"><div class="cal-grid" id="tt"></div></div>
-    <p class="hint">Tap an empty time to add a block. Blocks repeat every week.</p>
+    <p class="hint">Tap an empty time to plan something. Set Repeat to Every Week for regular blocks.</p>
   </section>
 </div>
 
@@ -521,7 +521,10 @@ body { overflow-x: clip }
   // Task categories, colour-coded on the board.
   const CATS = [["applications", "Applications", "var(--k-lecture)"], ["university", "University", "var(--k-lab)"], ["fyp", "FYP", "var(--k-study)"], ["personal", "Personal", "var(--k-work)"], ["other", "Other", "var(--k-other)"]];
   const catOf = (t) => CATS.find(([k]) => k === t.cat) || (/appl|job|grad/i.test(str(t.tag)) ? CATS[0] : /fyp|project/i.test(str(t.tag)) ? CATS[2] : /uni|lab|lecture|ee\d|module/i.test(str(t.tag)) ? CATS[1] : CATS[4]);
-  const SLOT_KINDS = [["lecture", "Lecture"], ["lab", "Lab"], ["study", "Study"], ["work", "Work"], ["other", "Other"]];
+  const SLOT_KINDS = [["lecture", "Lecture"], ["lab", "Lab"], ["study", "Study"], ["work", "Work"], ["deadline", "Deadline"], ["other", "Other"]];
+  // A block is either weekly (no date: every week on its day) or one-off (on its date only).
+  const dayIdxOf = (iso) => (parseIso(iso).getDay() + 6) % 7;
+  const slotsOn = (iso) => S.slots.filter((b) => (isIso(b.date) ? b.date === iso : Number(b.day) === dayIdxOf(iso)));
   const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const H0 = 8, H1 = 22, PX_HALF = 24;
 
@@ -769,6 +772,7 @@ body { overflow-x: clip }
       const act = (text, cls, run) => h("button", { type: "button", class: "set-row " + cls, text, onclick: async () => { closeSheet(); await run(); } });
       const undo = () => { const { id, ...rest } = app; save("apps", id, rest); };
       top = h("div", { class: "group" },
+        step ? h("button", { type: "button", class: "set-row blue", text: `Plan Time for “${step}”…`, onclick: () => planIt(`${str(app.company)}: ${step}`, "app:" + app.id, "work") }) : null,
         step ? act(`Mark “${step}” as Completed`, "blue", async () => { await finishAppStep(app); toast(`${str(app.company)}: ${step} completed`, undo); }) : null,
         next && out(app) === "active" ? act(`Move to ${next.n}`, "blue", async () => { await moveApp(app, 1); toast(`${str(app.company)}: moved to ${next.n}`, undo); }) : null,
         act("Mark as Rejected", "red", async () => {
@@ -993,7 +997,8 @@ body { overflow-x: clip }
     ];
     const onSave = (o) => save("tasks", t && t.id, { ...o, created: (t && t.created) || isoToday() });
     onSave.validate = (o) => (o.title ? null : "Give the task a title.");
-    openSheet({ title: t ? "Task" : "New Task", groups, values: v, onSave, onDelete: t ? () => remove("tasks", t.id) : null });
+    const top = t && t.col !== "done" ? h("div", { class: "group" }, h("button", { type: "button", class: "set-row blue", text: "Plan Time for This…", onclick: () => planIt(str(t.title), "task:" + t.id, "study") })) : null;
+    openSheet({ title: t ? "Task" : "New Task", groups, values: v, top, onSave, onDelete: t ? () => remove("tasks", t.id) : null });
   }
   function moveTask(t, k) { const { id, ...rest } = t; return save("tasks", id, { ...rest, col: k }); }
   // Steps that live elsewhere, shown in To Do so everything due is on one
@@ -1203,15 +1208,24 @@ body { overflow-x: clip }
   // ---------- week ----------
   const timeOpts = [];
   for (let m = H0 * 60; m <= H1 * 60; m += 30) { const t = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; timeOpts.push([t, t]); }
-  function editSlot(s, preset) {
-    const v = s ? { ...s, day: String(s.day), __edit: true } : preset;
+  // Put a task or application step on the Week: a one-hour block from the next
+  // whole hour today (or the morning, if the day is nearly over), which you adjust.
+  function planIt(title, link, kind) {
+    const d = new Date(); let hr = d.getHours() + 1, date = isoToday();
+    if (hr >= H1 - 1) { hr = 9; date = isoOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)); }
+    hr = Math.max(H0, hr);
+    editSlot(null, { title, link, kind, date, start: `${pad(hr)}:00`, end: `${pad(hr + 1)}:00` });
+  }
+  // `on` is the date the sheet was opened from (for a weekly block, that week's day).
+  function editSlot(s, preset, on) {
+    const v = s ? { ...s, date: isIso(s.date) ? s.date : on || isoToday(), repeat: isIso(s.date) ? "never" : "weekly", __edit: true } : { repeat: "never", ...preset };
     const groups = [
-      [{ key: "title", label: "Title", placeholder: "Digital Systems lecture", stack: true }, { key: "where", label: "Location", placeholder: "Room 2.14", stack: true }],
-      [{ key: "kind", label: "Calendar", type: "select", options: SLOT_KINDS, def: "lecture" }, { key: "day", label: "Day", type: "select", options: DAYS.map((d, i) => [String(i), d]) }],
+      [{ key: "title", label: "Title", placeholder: "Revise DSP", stack: true }, { key: "where", label: "Location", placeholder: "Library", stack: true }],
+      [{ key: "kind", label: "Calendar", type: "select", options: SLOT_KINDS, def: "study" }, { key: "date", label: "Date", type: "date" }, { key: "repeat", label: "Repeat", type: "select", options: [["never", "Never"], ["weekly", "Every Week"]] }],
       [{ key: "start", label: "Starts", type: "select", options: timeOpts.slice(0, -1) }, { key: "end", label: "Ends", type: "select", options: timeOpts.slice(1) }],
     ];
-    const onSave = (o) => save("slots", s && s.id, { ...o, day: Number(o.day) });
-    onSave.validate = (o) => (!o.title ? "Give the block a title." : toMin(o.end) <= toMin(o.start) ? "The end time must be after the start." : null);
+    const onSave = ({ repeat, ...o }) => save("slots", s && s.id, { ...o, link: (s && s.link) || (preset && preset.link) || "", day: dayIdxOf(o.date), date: repeat === "weekly" ? "" : o.date });
+    onSave.validate = (o) => (!o.title ? "Give the block a title." : !isIso(o.date) ? "Pick a date." : toMin(o.end) <= toMin(o.start) ? "The end time must be after the start." : null);
     openSheet({ title: s ? "Event" : "New Event", groups, values: v, onSave, onDelete: s ? () => remove("slots", s.id) : null });
   }
   $("legend").replaceChildren(...SLOT_KINDS.map(([k, n]) => h("span", {}, h("i", { style: `--k:var(--k-${k})` }), n)));
@@ -1243,7 +1257,7 @@ body { overflow-x: clip }
     const sel = curSel();
     $("wk-today").style.visibility = weekOff === 0 && (selDay == null || selDay === ti) ? "hidden" : "";
     const dateOf = (i) => { const d = new Date(monday); d.setDate(monday.getDate() + i); return d; };
-    const busy = (i) => { const k = isoOf(dateOf(i)); return S.uni.some((u) => isoOf(new Date(u.start)) === k) || S.slots.some((s) => Number(s.day) === i); };
+    const busy = (i) => { const k = isoOf(dateOf(i)); return S.uni.some((u) => isoOf(new Date(u.start)) === k) || slotsOn(k).length > 0; };
     $("wk-strip").replaceChildren(...DAYS.map((d, i) => h("button", { type: "button", class: "wk-d" + (i === ti ? " today" : "") + (i === sel ? " sel" : ""), "aria-pressed": String(i === sel),
       "aria-label": dateOf(i).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }), onclick: () => { selDay = i; renderWeek(); } },
       h("span", { text: d[0] }), h("b", { text: String(dateOf(i).getDate()) }), h("i", { style: busy(i) ? "" : "visibility:hidden" }))));
@@ -1260,7 +1274,7 @@ body { overflow-x: clip }
       col.addEventListener("click", (e) => {
         if (e.target !== col) return;
         const hr = Math.min(H1 - 1, H0 + Math.floor(e.offsetY / (PX_HALF * 2)));
-        editSlot(null, { day: String(di), start: `${pad(hr)}:00`, end: `${pad(hr + 1)}:00`, kind: "lecture" });
+        editSlot(null, { date: isoOf(dateOf(di)), start: `${pad(hr)}:00`, end: `${pad(hr + 1)}:00`, kind: "study" });
       });
       const dayStart = new Date(monday); dayStart.setDate(monday.getDate() + di);
       const dayKey = isoOf(dayStart);
@@ -1274,12 +1288,12 @@ body { overflow-x: clip }
         col.append(h("button", { type: "button", onclick: () => showEvent(u), class: "ev uni" + (u.kind === "test" ? " test" : ""), style: `--k:${uniColor(u)};top:${top + 1}px;height:${Math.max(bot - top - 2, 20)}px`, title: [u.title, u.type, u.where].filter(Boolean).join("\n") },
           h("b", { text: (u.kind === "test" ? "Test: " : "") + str(u.title) }), h("span", { text: `${hm(a0)}–${hm(b0)}${u.where ? " · " + str(u.where) : ""}` })));
       }
-      for (const s of S.slots.filter((s) => Number(s.day) === di)) {
+      for (const s of slotsOn(dayKey)) {
         const a = toMin(s.start), b = toMin(s.end);
         if (a == null || b == null || b <= a) continue;
         const top = ((Math.max(a, H0 * 60) - H0 * 60) / 30) * PX_HALF, bot = ((Math.min(b, H1 * 60) - H0 * 60) / 30) * PX_HALF;
         const kind = SLOT_KINDS.some(([k]) => k === s.kind) ? s.kind : "other";
-        col.append(h("button", { type: "button", class: "ev", style: `--k:var(--k-${kind});top:${top + 1}px;height:${Math.max(bot - top - 2, 20)}px`, onclick: () => editSlot(s) },
+        col.append(h("button", { type: "button", class: "ev", style: `--k:var(--k-${kind});top:${top + 1}px;height:${Math.max(bot - top - 2, 20)}px`, onclick: () => editSlot(s, null, dayKey) },
           h("b", { text: str(s.title) }), h("span", { text: `${str(s.start)}–${str(s.end)}${s.where ? " · " + str(s.where) : ""}` })));
       }
       if (di === ti && nowMin >= H0 * 60 && nowMin <= H1 * 60) col.append(h("div", { class: "now-line", style: `top:${((nowMin - H0 * 60) / 30) * PX_HALF}px` }));
@@ -1306,12 +1320,12 @@ body { overflow-x: clip }
     return items.filter((i) => i.n <= 7).sort((a, b) => a.d.localeCompare(b.d) || str(a.time).localeCompare(str(b.time)));
   }
   const hm = (iso) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  // Today's classes: the live timetable plus your own weekly blocks.
+  // Today's plan: the live timetable plus your own blocks for today.
   function classesToday() {
     const today = isoToday(), list = [];
     for (const u of S.uni) if (isoOf(new Date(u.start)) === today)
       list.push({ u, s: hm(u.start), e: hm(u.end), title: str(u.title), where: str(u.where), test: u.kind === "test", c: uniColor(u) });
-    for (const b of S.slots) if (+b.day === todayIdx())
+    for (const b of slotsOn(today))
       list.push({ s: str(b.start), e: str(b.end), title: str(b.title), where: str(b.where), c: `var(--k-${SLOT_KINDS.some(([k]) => k === b.kind) ? b.kind : "other"})`, slot: b });
     return list.sort((a, b) => a.s.localeCompare(b.s));
   }
@@ -1335,7 +1349,7 @@ body { overflow-x: clip }
     const tiles = [
       ["Today", "today", "var(--red)", late.length + now.length, () => $("agenda").scrollIntoView({ block: "start" })],
       ["Next 3 Days", "clock", "var(--orange)", items.filter((i) => i.n >= 1 && i.n <= 3).length, () => $("agenda").scrollIntoView({ block: "start" })],
-      ["Classes", "week", "var(--k-lecture)", classes.length, () => showDay(isoToday())],
+      ["Planned", "week", "var(--k-lecture)", classes.length, () => showDay(isoToday())],
       ["Applications", "apps", "var(--green)", S.apps.filter((a) => out(a) === "active").length, () => { location.hash = "applications"; }],
     ];
     $("smart").replaceChildren(...tiles.map(([n, ic, c, v, go]) => h("button", { type: "button", style: `--c:${c}`, onclick: go },
@@ -1354,15 +1368,15 @@ body { overflow-x: clip }
 
     const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
     $("classes").replaceChildren(h("div", { class: "section", style: "gap:8px" },
-      h("div", { class: "agenda-h" }, h("h2", { text: "Classes Today" }), h("span", { text: classes.length ? String(classes.length) : "" })),
+      h("div", { class: "agenda-h" }, h("h2", { text: "Today's Plan" }), h("span", { text: classes.length ? String(classes.length) : "" })),
       h("div", { class: "group classes" }, classes.length ? classes.map((c) => {
         const row = h("div", { class: "item" + (toMin(c.e) != null && toMin(c.e) < nowMin ? " past" : "") + (c.test ? " test" : "") },
           h("div", { class: "time" }, c.s, h("span", { text: c.e })), h("i", { class: "bar-c", style: `--c:${c.c}` }),
           h("div", { style: "min-width:0" }, h("div", { class: "t", text: c.test ? c.title + " test" : c.title }), c.where ? h("div", { class: "sub", text: c.where }) : null));
         row.style.cursor = "pointer";
-        row.addEventListener("click", () => (c.slot ? editSlot(c.slot) : showEvent(c.u)));
+        row.addEventListener("click", () => (c.slot ? editSlot(c.slot, null, isoToday()) : showEvent(c.u)));
         return row;
-      }) : h("div", { class: "calm", text: S.uni.length || S.slots.length ? "No classes today." : "Loading timetable…" }))));
+      }) : h("div", { class: "calm", text: S.uni.length || S.slots.length ? "Nothing planned today." : "Loading timetable…" }))));
   }
 
   // ---------- event details (like Calendar on iPhone) ----------
