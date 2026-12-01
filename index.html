@@ -58,6 +58,8 @@ body { margin: 0; background: var(--bg); color: var(--label); font: 15px/1.4 var
 ::selection { background: color-mix(in srgb, var(--s2) 30%, transparent) }
 dialog:focus { outline: none }
 :focus-visible { outline: 3px solid color-mix(in srgb, var(--s2) 55%, transparent); outline-offset: 2px; border-radius: 8px }
+/* Rows inside a rounded group: draw the ring inside the row, or the group clips it to a line. */
+.group :focus-visible { outline-offset: -3px }
 .num { font-variant-numeric: tabular-nums }
 .ico { width: 1em; height: 1em; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
 
@@ -703,6 +705,13 @@ body { overflow-x: clip }
     if (dlg.open) dlg.close();
   }
   dlg.addEventListener("cancel", (e) => { e.preventDefault(); closeSheet(); });
+  // Closing a sheet hands focus back to the row or button that opened it. With a
+  // keyboard that's right (you carry on from there). After a tap, iPhone Safari
+  // then draws the focus ring on that row, a stray blue line, so let focus go.
+  let byKeyboard = false;
+  addEventListener("keydown", () => { byKeyboard = true; }, true);
+  addEventListener("pointerdown", () => { byKeyboard = false; }, true);
+  dlg.addEventListener("close", () => { if (!byKeyboard) setTimeout(() => document.activeElement?.blur?.(), 0); });
   dlg.addEventListener("click", (e) => { if (e.target === dlg) closeSheet(); });
 
   // Present the sheet. showModal() would focus its first button (the close
