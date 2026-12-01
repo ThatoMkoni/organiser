@@ -522,9 +522,11 @@ body { overflow-x: clip }
   const CATS = [["applications", "Applications", "var(--k-lecture)"], ["university", "University", "var(--k-lab)"], ["fyp", "FYP", "var(--k-study)"], ["personal", "Personal", "var(--k-work)"], ["other", "Other", "var(--k-other)"]];
   const catOf = (t) => CATS.find(([k]) => k === t.cat) || (/appl|job|grad/i.test(str(t.tag)) ? CATS[0] : /fyp|project/i.test(str(t.tag)) ? CATS[2] : /uni|lab|lecture|ee\d|module/i.test(str(t.tag)) ? CATS[1] : CATS[4]);
   const SLOT_KINDS = [["lecture", "Lecture"], ["lab", "Lab"], ["study", "Study"], ["work", "Work"], ["deadline", "Deadline"], ["other", "Other"]];
-  // A block is either weekly (no date: every week on its day) or one-off (on its date only).
+  // A block is either one-off (on its date only) or weekly (no date: every week
+  // on its day, from its `from` date until its `until` date when those are set).
   const dayIdxOf = (iso) => (parseIso(iso).getDay() + 6) % 7;
-  const slotsOn = (iso) => S.slots.filter((b) => (isIso(b.date) ? b.date === iso : Number(b.day) === dayIdxOf(iso)));
+  const slotsOn = (iso) => S.slots.filter((b) => (isIso(b.date) ? b.date === iso
+    : Number(b.day) === dayIdxOf(iso) && !(isIso(b.from) && iso < b.from) && !(isIso(b.until) && iso > b.until)));
   const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const H0 = 8, H1 = 22, PX_HALF = 24;
 
@@ -1221,11 +1223,14 @@ body { overflow-x: clip }
     const v = s ? { ...s, date: isIso(s.date) ? s.date : on || isoToday(), repeat: isIso(s.date) ? "never" : "weekly", __edit: true } : { repeat: "never", ...preset };
     const groups = [
       [{ key: "title", label: "Title", placeholder: "Revise DSP", stack: true }, { key: "where", label: "Location", placeholder: "Library", stack: true }],
-      [{ key: "kind", label: "Calendar", type: "select", options: SLOT_KINDS, def: "study" }, { key: "date", label: "Date", type: "date" }, { key: "repeat", label: "Repeat", type: "select", options: [["never", "Never"], ["weekly", "Every Week"]] }],
+      [{ key: "kind", label: "Calendar", type: "select", options: SLOT_KINDS, def: "study" }, { key: "date", label: "Date", type: "date" }, { key: "repeat", label: "Repeat", type: "select", options: [["never", "Never"], ["weekly", "Every Week"]] }, { key: "until", label: "Until", type: "date" }],
       [{ key: "start", label: "Starts", type: "select", options: timeOpts.slice(0, -1) }, { key: "end", label: "Ends", type: "select", options: timeOpts.slice(1) }],
     ];
-    const onSave = ({ repeat, ...o }) => save("slots", s && s.id, { ...o, link: (s && s.link) || (preset && preset.link) || "", day: dayIdxOf(o.date), date: repeat === "weekly" ? "" : o.date });
-    onSave.validate = (o) => (!o.title ? "Give the block a title." : !isIso(o.date) ? "Pick a date." : toMin(o.end) <= toMin(o.start) ? "The end time must be after the start." : null);
+    // A weekly block starts on the date it was given (an older one keeps its start).
+    const onSave = ({ repeat, ...o }) => save("slots", s && s.id, { ...o, link: (s && s.link) || (preset && preset.link) || "", day: dayIdxOf(o.date),
+      ...(repeat === "weekly" ? { date: "", from: s && !isIso(s.date) ? str(s.from) : o.date } : { until: "", from: "" }) });
+    onSave.validate = (o) => (!o.title ? "Give the block a title." : !isIso(o.date) ? "Pick a date." : toMin(o.end) <= toMin(o.start) ? "The end time must be after the start."
+      : o.repeat === "weekly" && isIso(o.until) && o.until < o.date ? "Until must be after the date." : null);
     openSheet({ title: s ? "Event" : "New Event", groups, values: v, onSave, onDelete: s ? () => remove("slots", s.id) : null });
   }
   $("legend").replaceChildren(...SLOT_KINDS.map(([k, n]) => h("span", {}, h("i", { style: `--k:var(--k-${k})` }), n)));
