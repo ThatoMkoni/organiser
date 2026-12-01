@@ -89,6 +89,23 @@ button { font: inherit; letter-spacing: inherit; color: inherit; -webkit-tap-hig
 .mini { width: 28px; height: 28px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--fill); color: var(--label-2); font-size: 15px; cursor: pointer; padding: 0 }
 @media (hover: hover) { .mini:hover:not(:disabled) { color: var(--label) } }
 .mini:disabled { opacity: .3; cursor: default }
+/* Taps: fire at once (no double-tap wait), and give small controls Apple's 44pt
+   target with an invisible margin. Each margin stops at half the gap to its
+   neighbour so two controls never fight over a tap. */
+button, a, label, select, summary, [role="button"], .day { touch-action: manipulation }
+.round, .mini, .check { position: relative }
+.round::after, .mini::after, .check::after { content: ""; position: absolute }
+.round::after { inset: -5px }
+.mini::after { inset: -8px }
+.moves .mini::after { inset: -8px -3px }
+.wk-nav .mini::after { inset: -6px -4px }
+#wk-prev::after { left: -1px }
+.mail-act .mini::after { inset: -8px -8px -8px -1px }
+.check::after { inset: -10px }
+/* Text cursor and native controls (checkboxes, date pickers) in the app's blue. */
+:root { caret-color: var(--accent); accent-color: var(--accent) }
+/* iPhone Safari zooms into any field under 16px and stays zoomed; 16px stops it. */
+@media (pointer: coarse) { html :is(.field input, .field select, .field textarea, .field:not(.stack) label, .quick input, .sheet input, .sheet textarea) { font-size: 16px } }
 
 /* Page */
 .page { position: relative; padding-block: 22px 64px; display: flex; flex-direction: column; gap: 30px }
@@ -254,7 +271,6 @@ body { padding-bottom: calc(64px + env(safe-area-inset-bottom)) !important }
 .item + .item::before { content: ""; position: absolute; top: 0; right: 0; left: 50px; height: .5px; background: var(--sep) }
 @media (hover: hover) { .item:hover { background: color-mix(in srgb, var(--label) 3%, transparent) } }
 .item .check { margin-top: 1px; position: relative }
-.item .check::after { content: ""; position: absolute; inset: -10px }
 .item .glyph { width: 24px; height: 24px; display: grid; place-items: center; color: var(--c); margin-top: 1px }
 .item .glyph .ico { width: 20px; height: 20px }
 .item .t { font-size: 16px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; letter-spacing: -.012em }
