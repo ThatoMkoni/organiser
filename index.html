@@ -1258,6 +1258,19 @@ body { overflow-x: clip }
     weekOff += Math.floor(s / 7); selDay = ((s % 7) + 7) % 7;
     renderWeek();
   }
+  // Blocks that overlap in time sit side by side (as in Calendar), not on top of each other.
+  function sideBySide(items) {
+    items.sort((x, y) => x.a - y.a || y.b - x.b);
+    let group = [], end = -1;
+    const flush = () => {
+      const lanes = [];
+      for (const it of group) { let c = lanes.findIndex((e) => e <= it.a); if (c < 0) c = lanes.length; lanes[c] = it.b; it.c = c; }
+      if (lanes.length > 1) for (const it of group)
+        Object.assign(it.el.style, { left: `calc(${(it.c * 100) / lanes.length}% + 2px)`, right: "auto", width: `calc(${100 / lanes.length}% - 4px)` });
+    };
+    for (const it of items) { if (group.length && it.a >= end) { flush(); group = []; } group.push(it); end = Math.max(end, it.b); }
+    if (group.length) flush();
+  }
   function renderWeek() {
     const now = new Date(), ti = weekOff === 0 ? todayIdx() : -1;
     const monday = new Date(now); monday.setHours(0, 0, 0, 0); monday.setDate(now.getDate() - todayIdx() + weekOff * 7);
@@ -1286,6 +1299,7 @@ body { overflow-x: clip }
         const hr = Math.min(H1 - 1, H0 + Math.floor(e.offsetY / (PX_HALF * 2)));
         editSlot(null, { date: isoOf(dateOf(di)), start: `${pad(hr)}:00`, end: `${pad(hr + 1)}:00`, kind: "study" });
       });
+      const placed = [], place = (a, b, el) => { col.append(el); placed.push({ a, b, el }); };
       const dayStart = new Date(monday); dayStart.setDate(monday.getDate() + di);
       const dayKey = isoOf(dayStart);
       for (const u of S.uni) {
@@ -1295,7 +1309,7 @@ body { overflow-x: clip }
         if (b <= a) continue;
         const top = ((Math.max(a, H0 * 60) - H0 * 60) / 30) * PX_HALF, bot = ((Math.min(b, H1 * 60) - H0 * 60) / 30) * PX_HALF;
         const hm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-        col.append(h("button", { type: "button", onclick: () => showEvent(u), class: "ev uni" + (u.kind === "test" ? " test" : ""), style: `--k:${uniColor(u)};top:${top + 1}px;height:${Math.max(bot - top - 2, 20)}px`, title: [u.title, u.type, u.where].filter(Boolean).join("\n") },
+        place(a, b, h("button", { type: "button", onclick: () => showEvent(u), class: "ev uni" + (u.kind === "test" ? " test" : ""), style: `--k:${uniColor(u)};top:${top + 1}px;height:${Math.max(bot - top - 2, 20)}px`, title: [u.title, u.type, u.where].filter(Boolean).join("\n") },
           h("b", { text: (u.kind === "test" ? "Test: " : "") + str(u.title) }), h("span", { text: `${hm(a0)}–${hm(b0)}${u.where ? " · " + str(u.where) : ""}` })));
       }
       for (const s of slotsOn(dayKey)) {
@@ -1303,9 +1317,10 @@ body { overflow-x: clip }
         if (a == null || b == null || b <= a) continue;
         const top = ((Math.max(a, H0 * 60) - H0 * 60) / 30) * PX_HALF, bot = ((Math.min(b, H1 * 60) - H0 * 60) / 30) * PX_HALF;
         const kind = SLOT_KINDS.some(([k]) => k === s.kind) ? s.kind : "other";
-        col.append(h("button", { type: "button", class: "ev", style: `--k:var(--k-${kind});top:${top + 1}px;height:${Math.max(bot - top - 2, 20)}px`, onclick: () => editSlot(s, null, dayKey) },
+        place(a, b, h("button", { type: "button", class: "ev", style: `--k:var(--k-${kind});top:${top + 1}px;height:${Math.max(bot - top - 2, 20)}px`, onclick: () => editSlot(s, null, dayKey) },
           h("b", { text: str(s.title) }), h("span", { text: `${str(s.start)}–${str(s.end)}${s.where ? " · " + str(s.where) : ""}` })));
       }
+      sideBySide(placed);
       if (di === ti && nowMin >= H0 * 60 && nowMin <= H1 * 60) col.append(h("div", { class: "now-line", style: `top:${((nowMin - H0 * 60) / 30) * PX_HALF}px` }));
       kids.push(col);
     });
