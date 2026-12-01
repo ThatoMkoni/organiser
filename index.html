@@ -493,7 +493,7 @@ body { overflow-x: clip }
     <div class="legend" id="legend"></div>
     <div class="wk-strip" id="wk-strip" role="group" aria-label="Days"></div>
     <div class="cal" id="cal"><div class="cal-grid" id="tt"></div></div>
-    <p class="hint">Tap an empty time to plan something. Set Repeat to Every Week for regular blocks.</p>
+    <p class="hint">Tap an empty time to plan something. Set Repeat to Every Week for regular blocks; they step aside on days with a deadline.</p>
   </section>
 </div>
 
@@ -524,9 +524,14 @@ body { overflow-x: clip }
   const SLOT_KINDS = [["lecture", "Lecture"], ["lab", "Lab"], ["study", "Study"], ["work", "Work"], ["deadline", "Deadline"], ["other", "Other"]];
   // A block is either one-off (on its date only) or weekly (no date: every week
   // on its day, from its `from` date until its `until` date when those are set).
+  // A day with a deadline is for that deadline: the weekly routine steps aside.
   const dayIdxOf = (iso) => (parseIso(iso).getDay() + 6) % 7;
-  const slotsOn = (iso) => S.slots.filter((b) => (isIso(b.date) ? b.date === iso
-    : Number(b.day) === dayIdxOf(iso) && !(isIso(b.from) && iso < b.from) && !(isIso(b.until) && iso > b.until)));
+  function slotsOn(iso) {
+    const once = S.slots.filter((b) => b.date === iso);
+    if (once.some((b) => b.kind === "deadline")) return once;
+    return once.concat(S.slots.filter((b) => !isIso(b.date) && Number(b.day) === dayIdxOf(iso)
+      && !(isIso(b.from) && iso < b.from) && !(isIso(b.until) && iso > b.until)));
+  }
   const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const H0 = 8, H1 = 22, PX_HALF = 24;
 
